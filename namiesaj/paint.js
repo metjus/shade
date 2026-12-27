@@ -15,6 +15,9 @@
   precision highp float;
   in vec2 uv;
   uniform sampler2D t0, t1, t2;
+  uniform sampler2D t3, t4, t5;  // koľko ktorého pigmentu je práve na ploche
+  uniform vec4 v0, v1; uniform float v2;   // koľko ho tam má byť
+  uniform float hold, keep;      // súdržnosť, dorovnanie objemu
   uniform vec2 dim;              // rozmer plochy, kratšia strana = 1
   uniform vec2 a, b;             // úsek ťahu
   uniform float rad, seed;
@@ -41,7 +44,7 @@
       float d = length(x - a - mv*k);
       w = 1. - smoothstep(.35, 1., d/rad);
       s = dot(x-b, vec2(-mv.y, mv.x)/len)/rad;
-      src = x - mv * w * (.86 + .14*bristle(s));
+      src = x - mv * w * (.7 + .16*bristle(s));
     }
     vec2 q = src/dim + .5;
     vec4 c0 = texture(t0,q), c1 = texture(t1,q); float c2 = texture(t2,q).r;
@@ -77,10 +80,37 @@
       // Takmer premiešaná farba sa dotiahne na presný pomer kvapiek (vyrovná nepresnosť simulácie).
       float off = dot(abs(n0-m0),vec4(1)) + dot(abs(n1-m1),vec4(1)) + abs(n2-m2);
       float pull = min(1., f*1.1)*(1.-smoothstep(.2,.8,off));
-      h = mix(h, min(ah/9.,1.), f*.25);
+      h = mix(h, ah/9., f*.3);
       c0 = mix(n0,m0,pull)*h; c1 = mix(n1,m1,pull)*h; c2 = mix(n2,m2,pull)*h;
     }
-    if (h > 1.5) { float k = 1.5/h; c0 *= k; c1 *= k; c2 *= k; }
+    // Tenký film sa stiahne späť k hromade a jeho objem sa vráti tam, kde farba je.
+    // Množstvo každého pigmentu tak ostáva podľa kvapiek, nech sa ťahá akokoľvek.
+    if (hold > 0.) {
+      // povrchové napätie: okraj sa zaoblí a príliš vysoká vrstva sa rozleje do strán
+      float e = .85*(1. - smoothstep(.5,.85,h)) + .5*smoothstep(1.,1.3,h);
+      if (e > 0.) {
+        vec2 z = 1.9/vec2(textureSize(t0,0));
+        vec4 b0 = c0*2., b1 = c1*2.; float b2 = c2*2.;
+        for (int i=0;i<6;i++) {
+          vec2 l = q + vec2(cos(float(i)*1.0472), sin(float(i)*1.0472))*z;
+          b0 += texture(t0,l); b1 += texture(t1,l); b2 += texture(t2,l).r;
+        }
+        // vyrovnáva sa len hrúbka, odtiene sa samy nemiešajú
+        float bh = dot(b0,vec4(1)) + dot(b1,vec4(1)) + b2, lh = mix(h, bh/8., e);
+        if (h > .08) { c0 *= lh/h; c1 *= lh/h; c2 *= lh/h; }
+        else if (bh > 1e-4) { c0 = b0*lh/bh; c1 = b1*lh/bh; c2 = b2*lh/bh; }
+        h = lh;
+      }
+      float k = 1. - hold*(1. - smoothstep(.1,.5,h));
+      c0 *= k; c1 *= k; c2 *= k;
+    }
+    if (keep > 0.) {
+      vec4 g0 = clamp(v0/max(texture(t3,vec2(.5)),1e-5), .85, 1.15), g1 = clamp(v1/max(texture(t4,vec2(.5)),1e-5), .85, 1.15);
+      float g2 = clamp(v2/max(texture(t5,vec2(.5)).r,1e-5), .85, 1.15);
+      c0 *= mix(vec4(1),g0,keep); c1 *= mix(vec4(1),g1,keep); c2 *= mix(1.,g2,keep);
+    }
+    h = dot(c0,vec4(1)) + dot(c1,vec4(1)) + c2;
+    if (h > 1.4) { float k = 1.4/h; c0 *= k; c1 *= k; c2 *= k; }
     o0 = c0; o1 = c1; o2 = vec4(c2,0.,0.,1.);
   }`;
 
@@ -107,6 +137,19 @@
     rgb = clamp(rgb,0.,1.);
     if (enc) rgb = mix(12.92*rgb, 1.055*pow(rgb,vec3(1./2.4))-.055, step(.0031308,rgb));
     o = vec4(rgb, h);
+  }`;
+
+  // Priemerné množstvo pigmentov na ploche.
+  const SUM = `#version 300 es
+  precision highp float;
+  uniform sampler2D t0, t1, t2;
+  layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+  void main(){
+    o0 = o1 = o2 = vec4(0);
+    for (int y=0;y<72;y++) for (int x=0;x<72;x++) {
+      vec2 q = (vec2(x,y)+.5)/72.;
+      o0 += texture(t0,q)/5184.; o1 += texture(t1,q)/5184.; o2 += texture(t2,q)/5184.;
+    }
   }`;
 
   // Kópia stavu (krok späť, zmena veľkosti okna).
@@ -191,7 +234,7 @@
       const cache = {};
       return { pr, u: n => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(pr, n))) };
     }
-    const sim = program(SIM), tint = program(TINT), light = program(LIGHT), copy = program(COPY);
+    const sim = program(SIM), tint = program(TINT), light = program(LIGHT), copy = program(COPY), sum = program(SUM);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -242,8 +285,9 @@
       });
     }
 
+    const G = target(1, 1, 3);
     let W = 0, H = 0, sw = 0, sh = 0, dim = [1, 1], A, B, C;
-    let mixR = new Array(9).fill(0);
+    let mixR = new Array(9).fill(0), volume = new Array(9).fill(0);
     const ratio = (pr) => {
       gl.uniform4fv(pr.u('m0'), mixR.slice(0, 4)); gl.uniform4fv(pr.u('m1'), mixR.slice(4, 8)); gl.uniform1f(pr.u('m2'), mixR[8]);
     };
@@ -272,7 +316,16 @@
     }
     function step(s) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, sw, sh);
-      bind(sim, A.tex);
+      if (s.keep) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, G.fb); gl.viewport(0, 0, 1, 1);
+        bind(sum, A.tex);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, sw, sh);
+      }
+      bind(sim, A.tex.concat(G.tex));
+      const v = volume.map(n => n / (dim[0] * dim[1]));
+      gl.uniform4fv(sim.u('v0'), v.slice(0, 4)); gl.uniform4fv(sim.u('v1'), v.slice(4, 8)); gl.uniform1f(sim.u('v2'), v[8]);
+      gl.uniform1f(sim.u('hold'), s.hold || 0); gl.uniform1f(sim.u('keep'), s.keep || 0);
       gl.uniform2fv(sim.u('dim'), dim);
       gl.uniform2fv(sim.u('a'), s.a || [0, 0]); gl.uniform2fv(sim.u('b'), s.b || [0, 0]);
       gl.uniform1f(sim.u('rad'), s.rad || 0.1); gl.uniform1f(sim.u('seed'), s.seed || 0);
@@ -322,12 +375,12 @@ gl.uniform1f(sim.u('ridge'), s.ridge || 1); gl.uniform1f(sim.u('knead'), s.knead
         return c;
       });
     }
-    const BRUSH = 0.115;
+    const BRUSH = 0.115, DROP_R = 0.118, DROP_VOLUME = Math.PI * DROP_R * DROP_R * 0.82;
     const dabs = samples(opts.sampleSize);
     mixR = new Array(9).fill(0);
 
     // ---------- priebeh ----------
-    let total = 0, drops = [], last = 0, running = false, placed = 0;
+    let total = 0, drops = [], last = 0, running = false, placed = 0, relax = 0;
     let hand = null, handSeed = 0;
 
     function resize() {
@@ -351,12 +404,14 @@ gl.uniform1f(sim.u('ridge'), s.ridge || 1); gl.uniform1f(sim.u('knead'), s.knead
       for (const d of drops) { d.t = Math.min(1, d.t + dt / 0.16); land(d, d.t); }
       drops = drops.filter(d => d.t < 1);
       if (hand) for (const pt of hand.queue.splice(0, 14)) stroke(pt);
+      if (relax > 0 && !(hand && hand.queue.length)) { relax--; step({ hold: 0.1, keep: 0.6 }); }
       render();
-      if (drops.length || (hand && hand.queue.length)) requestAnimationFrame(frame); else running = false;
+      if (drops.length || relax > 0 || (hand && hand.queue.length)) requestAnimationFrame(frame); else running = false;
     }
     function stroke(pt) {
       const len = Math.hypot(pt[0] - hand.prev[0], pt[1] - hand.prev[1]);
-      step({ a: hand.prev, b: pt, rad: BRUSH, seed: handSeed, knead: 1 - Math.exp(-len / BRUSH * 0.55) });
+      step({ a: hand.prev, b: pt, rad: BRUSH, seed: handSeed, ridge: 1.7, knead: 1 - Math.exp(-len / BRUSH * 0.55), hold: Math.min(0.14, len * 5), keep: 0.6 });
+      relax = 40;
       hand.prev = pt;
     }
     // Dokončí rozpracované kvapky a ťahy naraz (pred uložením alebo vyhodnotením).
@@ -368,6 +423,7 @@ gl.uniform1f(sim.u('ridge'), s.ridge || 1); gl.uniform1f(sim.u('knead'), s.knead
 
     function setMix(amounts) {
       total = amounts.reduce((x, y) => x + y, 0);
+      volume = amounts.map(n => n * DROP_VOLUME);
       mixR = amounts.map(n => (total ? n / total : 0));
     }
     /** Kvapne pigment vedľa predošlých; amount 1 = celá, 0.5 = polovičná. */
@@ -377,10 +433,10 @@ gl.uniform1f(sim.u('ridge'), s.ridge || 1); gl.uniform1f(sim.u('knead'), s.knead
       setMix(amounts);
       const th = placed * 2.4 + 0.6, r = placed ? 0.15 + 0.07 * ((placed * 0.618) % 1) : 0;
       placed++;
-      drops.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, r: 0.118 * Math.sqrt(amount), pigment: index, seed: Math.random() * 9, t: 0 });
+      drops.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, r: DROP_R * Math.sqrt(amount), pigment: index, seed: Math.random() * 9, t: 0 });
       wake();
     }
-    function clear() { flush(); wipe(); setMix(new Array(9).fill(0)); wake(); }
+    function clear() { flush(); relax = 0; wipe(); setMix(new Array(9).fill(0)); wake(); }
     function save() {
       flush();
       const s = { t: target(sw >> 1, sh >> 1, 3), dim, placed };
@@ -388,7 +444,7 @@ gl.uniform1f(sim.u('ridge'), s.ridge || 1); gl.uniform1f(sim.u('knead'), s.knead
       return s;
     }
     function restore(s, amounts) {
-      flush(); setMix(amounts); placed = s.placed;
+      flush(); relax = 0; setMix(amounts); placed = s.placed;
       copyTo(s.t, s.dim, A, dim); drop3(s.t);
       wake();
     }
