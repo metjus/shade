@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Namiešaj – hra na miešanie farieb</title>
+<meta name="description" content="Namiešaj zadaný odtieň z deviatich pigmentov. Každý deň nová farba.">
+<meta name="theme-color" content="#ffffff">
+<link rel="preload" href="fonts/host-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./">Namiešaj</a>
+  <nav class="modes" aria-label="Režim hry">
+    <button data-mode="daily" type="button">Denná</button>
+    <button data-mode="random" type="button">Náhodná</button>
+    <label data-mode="own">Vlastná<input id="pick" type="color" value="#e2725b" aria-label="Vyber vlastnú farbu"></label>
+  </nav>
+</header>
+
+<main>
+  <section class="goal">
+    <div class="window">
+      <div id="target"></div>
+      <div id="mine"></div>
+    </div>
+    <p class="sides" aria-hidden="true"><span>Cieľ</span><span>Tvoja zmes</span></p>
+    <div class="read">
+      <div><h1 id="name"></h1><p id="label"></p></div>
+      <div class="score"><output id="score" aria-live="polite"></output><p id="best"></p></div>
+    </div>
+  </section>
+
+  <section class="stage">
+    <canvas id="canvas" role="img" aria-label="Paleta. Farbu miešaj ťahaním."></canvas>
+    <p id="note" aria-live="polite"></p>
+  </section>
+
+  <section class="pigments" id="pigments" aria-label="Farby"></section>
+
+  <section class="actions">
+    <button type="button" id="undo">Späť</button>
+    <button type="button" id="clear">Zotrieť</button>
+    <div class="dose" role="group" aria-label="Veľkosť kvapky">
+      <button type="button" data-dose="1">Celá</button>
+      <button type="button" data-dose="0.5">Polovica</button>
+    </div>
+    <button type="button" id="retry">Skúsiť znova</button>
+    <button type="button" id="finish">Hotovo</button>
+  </section>
+</main>
+
+<script src="vendor/spectral.min.js"></script>
+<script src="color.js"></script>
+<script src="paint.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
