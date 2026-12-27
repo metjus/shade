@@ -1,21 +1,23 @@
-/* Namiešaj – herná logika a vykresľovanie palety. */
+/* Namiešaj – herná logika. */
 (function () {
   'use strict';
   const C = window.Color;
 
   const PIGMENTS = [
-    { id: 'yellow', name: 'Citrónová žltá', hex: '#f7d117', strength: 1 },
-    { id: 'orange', name: 'Oranžová', hex: '#f2851c', strength: 1 },
+    { id: 'yellow', name: 'Kadmiová žltá', hex: '#f7d117', strength: 1 },
+    { id: 'orange', name: 'Kadmiová oranžová', hex: '#f2851c', strength: 1 },
     { id: 'red', name: 'Kadmiová červená', hex: '#d7261e', strength: 1.2 },
     { id: 'magenta', name: 'Magenta', hex: '#c8237f', strength: 1.2 },
-    { id: 'violet', name: 'Fialová', hex: '#4f2c8f', strength: 1.6 },
+    { id: 'violet', name: 'Kobaltová fialová', hex: '#4f2c8f', strength: 1.6 },
     { id: 'blue', name: 'Ultramarín', hex: '#1f3fa0', strength: 1.6 },
     { id: 'teal', name: 'Tyrkysová', hex: '#169c96', strength: 1.3 },
-    { id: 'white', name: 'Titánová biela', hex: '#f8f6f1', strength: 1 },
-    { id: 'black', name: 'Čierna', hex: '#1d1b1f', strength: 2.2 }
+    { id: 'white', name: 'Titánová beloba', hex: '#f8f6f1', strength: 1 },
+    { id: 'black', name: 'Kostná čerň', hex: '#1d1b1f', strength: 2.2 }
   ].map(p => ({ ...p, rgb: C.hexToRgb(p.hex) }));
-  const byId = Object.fromEntries(PIGMENTS.map(p => [p.id, p]));
   const MAX_DROPS = 40;
+  const RECIPE_AFTER = 15;  // koľko kvapiek treba pridať, kým sa recept odomkne
+  const RECIPE_HOLD = 3000; // a ako dlho ho treba držať
+  const HIT = 97;
 
   // ---------- náhoda so semienkom (denná farba je pre všetkých rovnaká) ----------
   function rng(seed) {
@@ -43,7 +45,7 @@
   }
 
   function randomRecipe(rand) {
-    for (let tries = 0; tries < 200; tries++) {
+    for (let tries = 0; tries < 600; tries++) {
       const kinds = 2 + Math.floor(rand() * 3); // 2–4 pigmenty
       const pool = PIGMENTS.slice();
       const counts = {};
@@ -61,6 +63,8 @@
       if (lab[0] < 22 || lab[0] > 94) continue;
       if (chroma < 12 && rand() > 0.15) continue;
       if (total > 12) continue;
+      // názov má na farbu naozaj sedieť
+      if (C.nearestName(rgb).distance > 7) continue;
       return { counts, rgb };
     }
     return { counts: { blue: 2, white: 3 }, rgb: mixCounts({ blue: 2, white: 3 }) };
@@ -117,461 +121,178 @@
   }
 
   // ---------- stav ----------
-  const state = {
-    mode: 'daily',
-    target: null, // { rgb, hex, name, recipe, key }
-    counts: {},
-    history: [],
-    best: null
-  };
-
+  const state = { target: null, counts: {}, history: [], best: null, added: 0, revealed: false };
   const $ = id => document.getElementById(id);
-  const els = {
-    swTarget: $('swatchTarget'), swMix: $('swatchMix'), name: $('targetName'), hex: $('targetHex'),
-    score: $('score'), verdict: $('verdict'), best: $('best'), bar: $('scoreBar'), modeLabel: $('modeLabel'),
-    tubes: $('tubes'), recipe: $('recipe'), canvas: $('canvas'), pick: $('pick')
-  };
+  const root = document.documentElement;
+
+  let paint = null;
+  try {
+    paint = window.Paint.create($('canvas'), PIGMENTS, { sampleSize: 232 });
+  } catch (e) { console.warn('WebGL paleta nie je dostupná:', e); }
+  if (!paint) {
+    // záloha bez WebGL: plochá škvrna v správnej farbe
+    const cv = $('canvas'), ctx = cv.getContext('2d');
+    const draw = () => {
+      cv.width = cv.clientWidth; cv.height = cv.clientHeight;
+      const n = total(), rgb = mixCounts(state.counts);
+      if (!ctx || !rgb) return;
+      ctx.fillStyle = C.rgbToHex(rgb);
+      ctx.beginPath();
+      ctx.arc(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * Math.min(0.4, 0.17 + 0.055 * Math.sqrt(n)), 0, 7);
+      ctx.fill();
+    };
+    paint = { dabs: null, add: draw, change: draw };
+  }
 
   function storeGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function storeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* súkromný režim */ } }
+  const total = () => Object.values(state.counts).reduce((a, b) => a + b, 0);
+  const vector = () => PIGMENTS.map(p => state.counts[p.id] || 0);
+  const percent = p => (Math.floor(p * 10) / 10).toFixed(1).replace('.', ',') + '\u00a0%';
 
-  function setTarget(rgb, recipe, key, label) {
-    const hex = C.rgbToHex(rgb);
-    state.target = { rgb: C.hexToRgb(hex), hex, name: C.nameOf(rgb), recipe, key };
-    state.counts = {};
-    state.history = [];
-    state.best = storeGet('namiesaj:best:' + key);
-    els.modeLabel.textContent = label;
-    els.name.textContent = state.target.name;
-    els.hex.textContent = hex.toUpperCase();
-    els.swTarget.style.background = hex;
-    els.recipe.hidden = true;
-    document.documentElement.style.setProperty('--target', hex);
-    paint.reset();
-    update();
+  function inkFor(rgb) {
+    const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
   }
 
+  function setTarget(mode, rgb, recipe, key, label) {
+    const hex = C.rgbToHex(rgb);
+    Object.assign(state, {
+      target: { rgb: C.hexToRgb(hex), hex, recipe, key }, counts: {}, history: [], added: 0, revealed: false,
+      best: storeGet('namiesaj:3:' + key)
+    });
+    root.style.setProperty('--target', hex);
+    root.style.setProperty('--ink', inkFor(state.target.rgb));
+    document.querySelector('meta[name=theme-color]').content = hex;
+    $('name').textContent = C.nearestName(rgb).name;
+    $('label').textContent = label;
+    document.querySelectorAll('.modes [data-mode]').forEach(b => {
+      b.classList.toggle('on', b.dataset.mode === mode);
+      if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', b.dataset.mode === mode);
+    });
+    paint.change(vector());
+    update();
+  }
   function newDaily() {
     const key = todayKey();
     const r = randomRecipe(rng(hashStr('namiesaj-' + key)));
-    setTarget(r.rgb, r.counts, 'daily-' + key, 'Denná farba · ' + key.split('-').reverse().join('. '));
+    setTarget('daily', r.rgb, r.counts, 'daily-' + key, new Date().toLocaleDateString('sk-SK', { day: 'numeric', month: 'long' }));
   }
   function newRandom() {
     const r = randomRecipe(Math.random);
-    setTarget(r.rgb, r.counts, 'rnd-' + C.rgbToHex(r.rgb), 'Náhodná farba');
+    setTarget('random', r.rgb, r.counts, 'rnd-' + C.rgbToHex(r.rgb), 'Náhodná farba');
   }
-  function newCustom(hex) {
-    const rgb = C.hexToRgb(hex);
-    setTarget(rgb, null, 'own-' + hex, 'Tvoja farba');
-  }
+  function newOwn(hex) { setTarget('own', C.hexToRgb(hex), null, 'own-' + hex, 'Tvoja farba'); }
 
-  function totalDrops() { return Object.values(state.counts).reduce((a, b) => a + b, 0); }
-
-  function add(id, delta) {
-    const cur = state.counts[id] || 0;
-    if (delta > 0 && totalDrops() >= MAX_DROPS) { flash('Paleta je plná – zotri alebo uber.'); return; }
-    if (delta < 0 && !cur) return;
+  function add(i) {
+    if (total() >= MAX_DROPS) { update('Viac sa sem nezmestí. Uber alebo zotri.'); return; }
+    const id = PIGMENTS[i].id;
     state.history.push({ ...state.counts });
-    state.counts[id] = cur + delta;
-    if (!state.counts[id]) delete state.counts[id];
-    if (delta > 0) paint.drop(byId[id]);
-    update(true);
+    state.counts[id] = (state.counts[id] || 0) + 1;
+    state.added++;
+    paint.add(i, vector());
+    update();
+  }
+  function remove(i) {
+    const id = PIGMENTS[i].id;
+    if (!state.counts[id]) return;
+    state.history.push({ ...state.counts });
+    state.counts[id]--;
+    paint.change(vector());
+    update();
   }
 
-  let flashTimer;
-  function flash(text) {
-    els.verdict.textContent = text;
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => update(), 1600);
-  }
-
-  function verdictFor(p) {
-    if (p >= 98.5) return 'Presne! Trafené.';
-    if (p >= 95) return 'Takmer presne';
-    if (p >= 88) return 'Veľmi blízko';
-    if (p >= 75) return 'Blížiš sa';
-    if (p >= 55) return 'Smer je dobrý';
-    return 'Ešte ďaleko';
-  }
-
-  function update(changed) {
-    const mixRgb = mixCounts(state.counts);
-    renderTubes();
-    paint.setColor(mixRgb);
-    if (!mixRgb) {
-      els.swMix.style.background = 'transparent';
-      els.swMix.classList.add('is-empty');
-      els.score.textContent = '–';
-      els.verdict.textContent = 'Pridaj prvú kvapku';
-      els.bar.style.width = '0%';
-    } else {
-      els.swMix.classList.remove('is-empty');
-      els.swMix.style.background = C.rgbToHex(mixRgb);
-      const p = C.matchPercent(state.target.rgb, mixRgb);
-      els.score.textContent = p.toFixed(1).replace('.', ',') + ' %';
-      els.verdict.textContent = verdictFor(p);
-      els.bar.style.width = p.toFixed(1) + '%';
-      if (changed && (state.best == null || p > state.best)) {
+  function update(note) {
+    const rgb = mixCounts(state.counts);
+    let text = note || '';
+    if (rgb) {
+      const p = C.matchPercent(state.target.rgb, rgb);
+      $('score').textContent = percent(p);
+      if (!state.revealed && (state.best == null || p > state.best)) {
         state.best = p;
-        storeSet('namiesaj:best:' + state.target.key, p);
-        if (p >= 98.5) celebrate();
+        storeSet('namiesaj:3:' + state.target.key, p);
       }
+      if (!text && p >= HIT) text = state.revealed ? 'Sedí. S receptom sa skóre nepočíta.' : 'Trafené.';
+    } else {
+      $('score').textContent = '';
+      text = text || 'Pridaj farbu a namiešaj odtieň pozadia.';
     }
-    els.best.textContent = state.best == null ? '–' : state.best.toFixed(1).replace('.', ',') + ' %';
-  }
-
-  function celebrate() {
-    document.body.classList.remove('is-win');
-    void document.body.offsetWidth;
-    document.body.classList.add('is-win');
-    paint.burst();
-  }
-
-  function renderTubes() {
-    if (!els.tubes.childElementCount) {
-      for (const p of PIGMENTS) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'tube';
-        b.style.setProperty('--c', p.hex);
-        b.dataset.id = p.id;
-        b.title = p.name;
-        b.setAttribute('aria-label', p.name + ': pridať kvapku');
-        b.innerHTML = '<span class="dab"></span><span class="count"></span><span class="label">' + p.name + '</span>';
-        b.addEventListener('click', () => add(p.id, 1));
-        b.addEventListener('contextmenu', e => { e.preventDefault(); add(p.id, -1); });
-        let hold;
-        b.addEventListener('touchstart', () => {
-          hold = setTimeout(() => { hold = 'done'; add(p.id, -1); }, 450);
-        }, { passive: true });
-        b.addEventListener('touchend', e => {
-          if (hold === 'done') e.preventDefault();
-          clearTimeout(hold);
-          hold = null;
-        });
-        b.addEventListener('touchmove', () => { clearTimeout(hold); hold = null; }, { passive: true });
-        els.tubes.appendChild(b);
-      }
-    }
-    for (const b of els.tubes.children) {
-      const n = state.counts[b.dataset.id] || 0;
-      b.querySelector('.count').textContent = n ? '×' + n : '';
-      b.classList.toggle('has', n > 0);
-    }
-  }
-
-  function showRecipe() {
-    let counts = state.target.recipe;
-    if (!counts) counts = solve(state.target.rgb).counts;
-    const parts = PIGMENTS.filter(p => counts[p.id]).map(p => counts[p.id] + '× ' + p.name.toLowerCase());
-    const r = mixCounts(counts);
-    const pct = C.matchPercent(state.target.rgb, r).toFixed(1).replace('.', ',');
-    els.recipe.textContent = 'Recept: ' + parts.join(', ') + (state.target.recipe ? '' : ' (najbližšie, čo sa dá: ' + pct + ' %)');
-    els.recipe.hidden = false;
-  }
-
-  // ---------- vykresľovanie palety ----------
-  const paint = (function () {
-    const cv = els.canvas;
-    const ctx = cv.getContext('2d');
-    let W = 0, H = 0, dpr = 1;
-    let shown = null, from = null, to = null, mixT = 1, mixStart = 0;
-    const MIX_MS = 1300;
-    let streaks = [], sparks = [], size = 0, sizeTarget = 0;
-    const phase = [Math.random() * 6, Math.random() * 6, Math.random() * 6];
-    let knifeAngle = -0.6, swirl = 0;
-    let drag = null;
-
-    function resize() {
-      const r = cv.getBoundingClientRect();
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      W = r.width; H = r.height;
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    }
-    window.addEventListener('resize', resize);
-
-    function lerp(a, b, t) { return a + (b - a) * t; }
-    function lerpRgb(a, b, t) { return [0, 1, 2].map(i => lerp(a[i], b[i], t)); }
-    function css(rgb, a = 1) { return 'rgba(' + rgb.map(Math.round).join(',') + ',' + a + ')'; }
-    function shade(rgb, k) { return rgb.map(v => k > 0 ? v + (255 - v) * k : v * (1 + k)); }
-    function ease(t) { return 1 - Math.pow(1 - t, 3); }
-
-    function reset() { shown = null; from = null; to = null; streaks = []; sizeTarget = 0; }
-    function setColor(rgb) {
-      const total = totalDrops();
-      sizeTarget = total ? 0.42 + 0.58 * Math.min(1, Math.sqrt(total / 18)) : 0;
-      if (!rgb) { to = null; return; }
-      from = shown || rgb;
-      to = rgb;
-      mixStart = performance.now();
-      mixT = 0;
-    }
-    function drop(p) {
-      const a = Math.random() * Math.PI * 2;
-      streaks.push({ rgb: p.rgb, a, r: 0.25 + Math.random() * 0.45, born: performance.now(), w: 0.18 + Math.random() * 0.12 });
-      if (streaks.length > 14) streaks.shift();
-    }
-    function burst() {
-      const now = performance.now();
-      for (let i = 0; i < 46; i++) {
-        const a = Math.random() * Math.PI * 2, v = 0.25 + Math.random() * 0.6;
-        sparks.push({ a, v, born: now, rgb: Math.random() < 0.5 ? (to || [255, 255, 255]) : [255, 255, 255], s: 2 + Math.random() * 4 });
-      }
-    }
-
-    function blobPath(cx, cy, R, t) {
-      ctx.beginPath();
-      const N = 72;
-      for (let i = 0; i <= N; i++) {
-        const th = (i / N) * Math.PI * 2;
-        const k = 1 + 0.07 * Math.sin(3 * th + phase[0] + t * 0.0004 + swirl * 0.4)
-          + 0.045 * Math.sin(5 * th + phase[1] - swirl * 0.3)
-          + 0.03 * Math.sin(2 * th + phase[2]);
-        const x = cx + Math.cos(th) * R * k * 1.12, y = cy + Math.sin(th) * R * k * 0.92;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
-      ctx.closePath();
-    }
-
-    function drawKnife(cx, cy, R, ang, lift) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(ang);
-      const L = R * 1.15;
-      // tieň
-      ctx.save();
-      ctx.translate(6 + lift * 10, 10 + lift * 14);
-      ctx.fillStyle = 'rgba(30,20,35,0.18)';
-      ctx.filter = 'blur(6px)';
-      ctx.beginPath(); ctx.ellipse(L * 0.55, 0, L * 0.75, R * 0.09, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.filter = 'none';
-      // čepeľ
-      const g = ctx.createLinearGradient(0, -R * 0.14, 0, R * 0.14);
-      g.addColorStop(0, '#f6f6f8'); g.addColorStop(0.45, '#bfc2ca'); g.addColorStop(1, '#6f727c');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(-L * 0.1, 0);
-      ctx.bezierCurveTo(-L * 0.02, -R * 0.2, L * 0.3, -R * 0.17, L * 0.5, -R * 0.05);
-      ctx.lineTo(L * 0.56, -R * 0.02);
-      ctx.lineTo(L * 0.56, R * 0.02);
-      ctx.lineTo(L * 0.5, R * 0.05);
-      ctx.bezierCurveTo(L * 0.3, R * 0.17, -L * 0.02, R * 0.2, -L * 0.1, 0);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(-L * 0.05, -R * 0.03); ctx.quadraticCurveTo(L * 0.2, -R * 0.13, L * 0.48, -R * 0.04); ctx.stroke();
-      // farba na hrote
-      if (shown) {
-        ctx.fillStyle = css(shown, 0.92);
-        ctx.beginPath();
-        ctx.moveTo(-L * 0.08, 0);
-        ctx.bezierCurveTo(-L * 0.02, -R * 0.15, L * 0.12, -R * 0.15, L * 0.2, -R * 0.1);
-        ctx.quadraticCurveTo(L * 0.12, 0, L * 0.2, R * 0.1);
-        ctx.bezierCurveTo(L * 0.12, R * 0.15, -L * 0.02, R * 0.15, -L * 0.08, 0);
-        ctx.fill();
-      }
-      // krk (zalomený)
-      ctx.strokeStyle = '#a3a6af'; ctx.lineWidth = Math.max(2.5, R * 0.035); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(L * 0.54, 0); ctx.quadraticCurveTo(L * 0.64, -R * 0.02, L * 0.72, -R * 0.07); ctx.stroke();
-      // objímka + rukoväť
-      ctx.fillStyle = '#cfd2d8';
-      ctx.beginPath(); ctx.roundRect(L * 0.7, -R * 0.115, L * 0.07, R * 0.1, 3); ctx.fill();
-      const hg = ctx.createLinearGradient(0, -R * 0.12, 0, 0);
-      hg.addColorStop(0, '#d9745a'); hg.addColorStop(0.5, '#a4432e'); hg.addColorStop(1, '#6c2618');
-      ctx.fillStyle = hg;
-      ctx.beginPath();
-      ctx.roundRect(L * 0.765, -R * 0.12, L * 0.6, R * 0.11, R * 0.055);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function frame(now) {
-      if (!W) resize();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-
-      // papierová paleta
-      const bg = ctx.createRadialGradient(W * 0.4, H * 0.3, 10, W * 0.5, H * 0.5, Math.max(W, H) * 0.8);
-      bg.addColorStop(0, '#f6f3ee'); bg.addColorStop(1, '#e4ddd4');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      const cx = W / 2, cy = H / 2;
-      const Rmax = Math.min(W, H) * 0.34;
-      size = lerp(size, sizeTarget, 0.12);
-
-      if (to) {
-        mixT = Math.min(1, (now - mixStart) / MIX_MS);
-        shown = lerpRgb(from, to, ease(mixT));
-      }
-      const mixing = mixT < 1 || drag;
-      swirl += mixing ? 0.06 : 0.004;
-
-      if (size > 0.02 && shown) {
-        const R = Rmax * size;
-        // tieň
-        ctx.save();
-        ctx.filter = 'blur(14px)';
-        ctx.fillStyle = 'rgba(70,50,40,0.22)';
-        blobPath(cx + 8, cy + 14, R, now);
-        ctx.fill();
-        ctx.restore();
-
-        ctx.save();
-        blobPath(cx, cy, R, now);
-        ctx.clip();
-        // telo farby
-        const body = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R * 1.25);
-        body.addColorStop(0, css(shade(shown, 0.12)));
-        body.addColorStop(0.6, css(shown));
-        body.addColorStop(1, css(shade(shown, -0.35)));
-        ctx.fillStyle = body;
-        ctx.fillRect(cx - R * 1.4, cy - R * 1.4, R * 2.8, R * 2.8);
-
-        // nezmiešané pásy pigmentu
-        ctx.lineCap = 'round';
-        streaks = streaks.filter(s => now - s.born < MIX_MS * 1.4);
-        for (const s of streaks) {
-          const life = (now - s.born) / (MIX_MS * 1.4);
-          const alpha = Math.pow(1 - life, 1.4);
-          const turn = 0.6 + life * 4.2; // ako ďaleko sa pás rozotrel
-          const a0 = s.a + swirl * 0.9;
-          const segs = 22;
-          for (let k = 0; k < segs; k++) {
-            const u0 = k / segs, u1 = (k + 1) / segs;
-            const rr0 = R * s.r * (1.15 - 0.55 * u0 + life * 0.35), rr1 = R * s.r * (1.15 - 0.55 * u1 + life * 0.35);
-            const t0 = a0 + turn * u0, t1 = a0 + turn * u1;
-            ctx.strokeStyle = css(s.rgb, alpha * (1 - u0 * 0.6));
-            ctx.lineWidth = Math.max(1, R * s.w * (1 - u0 * 0.85) * (1 - life * 0.6));
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(t0) * rr0, cy + Math.sin(t0) * rr0 * 0.85);
-            ctx.lineTo(cx + Math.cos(t1) * rr1, cy + Math.sin(t1) * rr1 * 0.85);
-            ctx.stroke();
-          }
-        }
-
-        // stopy po špachtli
-        ctx.globalCompositeOperation = 'soft-light';
-        for (let i = 0; i < 5; i++) {
-          ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.25)';
-          ctx.lineWidth = R * 0.05;
-          ctx.beginPath();
-          const a0 = swirl * 0.5 + i * 1.3 + phase[i % 3];
-          ctx.arc(cx, cy, R * (0.3 + i * 0.13), a0, a0 + 1.4);
-          ctx.stroke();
-        }
-        ctx.globalCompositeOperation = 'source-over';
-
-        // lesk
-        const hl = ctx.createRadialGradient(cx - R * 0.45, cy - R * 0.5, 0, cx - R * 0.45, cy - R * 0.5, R * 0.7);
-        hl.addColorStop(0, 'rgba(255,255,255,0.55)');
-        hl.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = hl;
-        ctx.fillRect(cx - R * 1.4, cy - R * 1.4, R * 2.8, R * 2.8);
-        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-        ctx.lineWidth = R * 0.035;
-        ctx.beginPath();
-        ctx.arc(cx - R * 0.05, cy - R * 0.02, R * 0.72, Math.PI * 1.05, Math.PI * 1.35);
-        ctx.stroke();
-        ctx.restore();
-
-        // obrys
-        ctx.strokeStyle = css(shade(shown, -0.45), 0.5);
-        ctx.lineWidth = 1.5;
-        blobPath(cx, cy, R, now);
-        ctx.stroke();
-
-        // špachtľa
-        if (drag) {
-          knifeAngle = Math.atan2(drag.y - cy, drag.x - cx);
-        } else if (mixing) {
-          knifeAngle += 0.11;
-        } else {
-          knifeAngle = lerp(knifeAngle, -0.6 + Math.sin(now * 0.0008) * 0.04, 0.06);
-        }
-        const lift = mixing ? 0 : 1;
-        drawKnife(cx, cy, Math.max(R, Rmax * 0.6), knifeAngle, lift);
-      } else {
-        ctx.strokeStyle = 'rgba(80,60,60,0.25)';
-        ctx.setLineDash([6, 8]);
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, Rmax * 0.55, Rmax * 0.45, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(60,40,45,0.55)';
-        ctx.font = '600 15px "Bricolage Grotesque", system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Sem kvapni prvú farbu', cx, cy + 5);
-      }
-
-      // iskry pri trafení
-      sparks = sparks.filter(s => now - s.born < 1100);
-      for (const s of sparks) {
-        const t = (now - s.born) / 1100;
-        const d = Rmax * (0.5 + s.v * 1.4 * ease(t));
-        ctx.fillStyle = css(s.rgb, 1 - t);
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(s.a) * d, cy + Math.sin(s.a) * d + t * t * 40, s.s * (1 - t * 0.5), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      requestAnimationFrame(frame);
-    }
-
-    cv.addEventListener('pointerdown', e => {
-      const r = cv.getBoundingClientRect();
-      drag = { x: e.clientX - r.left, y: e.clientY - r.top };
-      cv.setPointerCapture(e.pointerId);
+    $('note').textContent = text;
+    $('note').classList.toggle('low', !!rgb);
+    $('best').textContent = state.best == null ? '' : 'Najlepšie ' + percent(state.best);
+    PIGMENTS.forEach((p, i) => {
+      const n = state.counts[p.id] || 0, b = $('pigments').children[i].querySelector('.less');
+      b.hidden = !n;
+      b.textContent = '− ' + n;
+      b.setAttribute('aria-label', p.name + ', kvapiek: ' + n + '. Ubrať jednu.');
     });
-    cv.addEventListener('pointermove', e => {
-      if (!drag) return;
-      const r = cv.getBoundingClientRect();
-      drag = { x: e.clientX - r.left, y: e.clientY - r.top };
-    });
-    const end = () => { drag = null; };
-    cv.addEventListener('pointerup', end);
-    cv.addEventListener('pointercancel', end);
+    const left = RECIPE_AFTER - state.added;
+    const open = left <= 0 || state.revealed;
+    $('recipe').setAttribute('aria-disabled', !open);
+    $('recipe').firstElementChild.textContent = open ? 'Podrž pre recept' : 'Recept o ' + left;
+    $('recipe').title = open ? '' : 'Recept sa odomkne po ' + RECIPE_AFTER + ' pridaných kvapkách';
+  }
 
-    requestAnimationFrame(frame);
-    return { reset, setColor, drop, burst, resize };
-  })();
+  function reveal() {
+    const own = !state.target.recipe;
+    const counts = own ? solve(state.target.rgb).counts : state.target.recipe;
+    state.revealed = true;
+    update(PIGMENTS.filter(p => counts[p.id]).map(p => counts[p.id] + '× ' + p.name.toLowerCase()).join(', ')
+      + (own ? ' (' + percent(C.matchPercent(state.target.rgb, mixCounts(counts))) + ')' : ''));
+  }
 
   // ---------- ovládanie ----------
-  function setMode(mode) {
-    state.mode = mode;
-    document.querySelectorAll('.mode[data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === mode));
-    document.querySelector('.mode-pick').classList.toggle('is-on', mode === 'own');
-  }
-  document.querySelectorAll('.mode[data-mode]').forEach(b => b.addEventListener('click', () => {
-    setMode(b.dataset.mode);
-    b.dataset.mode === 'daily' ? newDaily() : newRandom();
-  }));
-  els.pick.addEventListener('input', () => { setMode('own'); newCustom(els.pick.value); });
+  PIGMENTS.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'pigment';
+    el.innerHTML = '<button type="button"><span class="dab"></span><span class="pname"></span></button><button type="button" class="less" hidden></button>';
+    const [plus, less] = el.children;
+    const dab = plus.firstElementChild;
+    if (paint.dabs) dab.append(paint.dabs[i]);
+    else { dab.innerHTML = '<i></i>'; dab.style.setProperty('--c', p.hex); }
+    plus.lastElementChild.textContent = p.name;
+    plus.addEventListener('click', () => add(i));
+    plus.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType !== 'touch') remove(i); });
+    less.addEventListener('click', () => remove(i));
+    $('pigments').append(el);
+  });
+
+  document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => (b.dataset.mode === 'daily' ? newDaily() : newRandom())));
+  $('pick').addEventListener('input', e => newOwn(e.target.value));
   $('undo').addEventListener('click', () => {
     if (!state.history.length) return;
     state.counts = state.history.pop();
+    paint.change(vector());
     update();
   });
   $('clear').addEventListener('click', () => {
-    if (!totalDrops()) return;
+    if (!total()) return;
     state.history.push({ ...state.counts });
     state.counts = {};
-    paint.reset();
+    paint.change(vector());
     update();
   });
-  $('reveal').addEventListener('click', showRecipe);
-  $('next').addEventListener('click', () => { setMode('random'); newRandom(); });
+  $('next').addEventListener('click', newRandom);
+
+  let hold = null;
+  const holdStart = () => {
+    if (hold || $('recipe').getAttribute('aria-disabled') === 'true') return;
+    $('recipe').classList.add('holding');
+    hold = setTimeout(() => { holdEnd(); reveal(); }, RECIPE_HOLD);
+  };
+  const holdEnd = () => { clearTimeout(hold); hold = null; $('recipe').classList.remove('holding'); };
+  $('recipe').addEventListener('pointerdown', holdStart);
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(t => $('recipe').addEventListener(t, holdEnd));
+  $('recipe').addEventListener('contextmenu', e => e.preventDefault());
+  $('recipe').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); holdStart(); } });
+  $('recipe').addEventListener('keyup', holdEnd);
 
   document.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
-    const i = parseInt(e.key, 10);
-    if (i >= 1 && i <= PIGMENTS.length) add(PIGMENTS[i - 1].id, e.shiftKey ? -1 : 1);
-    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+    const m = /^Digit([1-9])$/.exec(e.code);
+    if (m) (e.shiftKey ? remove : add)(m[1] - 1);
   });
 
-  // testovací háčik (konzola / automatické testy)
-  window.Namiesaj = { PIGMENTS, mixCounts, solve, randomRecipe, state };
-
-  renderTubes();
   newDaily();
 })();

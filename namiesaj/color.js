@@ -36,7 +36,7 @@
     const used = parts.filter(p => p.amount > 0);
     if (!used.length) return null;
     const out = spectral.mix(...used.map(p => [pigment(p.rgb, p.strength || 1), Math.sqrt(p.amount)]));
-    return hexToRgb(out.toString());
+    return hexToRgb(out.toString({ method: 'clip' }));
   }
 
   function rgbToLab(rgb) {
@@ -93,38 +93,52 @@
     );
   }
 
-  /** Zhoda v percentách. ΔE 0 = 100 %, ΔE ≥ 40 = 0 %. Krivka odmeňuje jemné doladenie. */
+  /** Zhoda v percentách: ΔE 0 = 100 %, ΔE 1 (okom ledva vidno) ≈ 96 %, ΔE 5 ≈ 80 %. */
   function matchPercent(rgbA, rgbB) {
-    const d = deltaE2000(rgbToLab(rgbA), rgbToLab(rgbB));
-    return Math.max(0, 100 * (1 - Math.pow(d / 40, 0.8)));
+    return 100 * Math.exp(-deltaE2000(rgbToLab(rgbA), rgbToLab(rgbB)) / 22);
   }
 
-  // Slovenské názvy odtieňov; vyberá sa najbližší podľa ΔE.
+  // Zaužívané názvy odtieňov (výtvarné potreby, vzorkovníky). Vyberá sa najbližší podľa ΔE.
   const NAMES = [
-    ['Citrónová', '#f4dc3a'], ['Slnečnicová', '#f2b705'], ['Horčicová', '#c9a227'], ['Okrová', '#c88a2e'],
-    ['Marhuľová', '#f3a66b'], ['Mandarínková', '#ef7d1f'], ['Tehlová', '#a9472f'], ['Hrdzavá', '#8e3b1f'],
-    ['Paradajková', '#e0402e'], ['Karmínová', '#b3172d'], ['Višňová', '#7c1630'], ['Bordová', '#5e1a2a'],
-    ['Lososová', '#f08a7a'], ['Koralová', '#ee6a5b'], ['Ružová', '#f4a3bd'], ['Malinová', '#c8235f'],
-    ['Purpurová', '#9c2a7d'], ['Slivková', '#5e2a55'], ['Levanduľová', '#a99bd6'], ['Fialková', '#6b4fa3'],
-    ['Indigová', '#33307a'], ['Námornícka', '#1f2b55'], ['Kobaltová', '#1f4fa8'], ['Džínsová', '#5678a4'],
-    ['Nebeská', '#8cc0e8'], ['Ľadová', '#cde6ee'], ['Azúrová', '#2a8fd0'], ['Petrolejová', '#1b5e6b'],
-    ['Tyrkysová', '#2aa79b'], ['Mätová', '#9fdcbf'], ['Smaragdová', '#1d8a5a'], ['Fľašková', '#1f4d34'],
-    ['Trávová', '#5aa035'], ['Limetková', '#b6d33a'], ['Olivová', '#6f7032'], ['Šalviová', '#9aae8b'],
-    ['Khaki', '#a79c6a'], ['Piesková', '#d8c39a'], ['Krémová', '#f2e8cf'], ['Slonovinová', '#f6f1e3'],
-    ['Kakaová', '#6b4532'], ['Gaštanová', '#4a2c22'], ['Karamelová', '#b9773a'], ['Béžová', '#cdb79e'],
-    ['Holubia', '#8c8f99'], ['Grafitová', '#3b3d42'], ['Popolavá', '#b5b4b0'], ['Antracitová', '#26272b'],
-    ['Pastelovo zelená', '#c7e2b0'], ['Pastelovo modrá', '#b9cde6'], ['Púdrová', '#e8c4c0'], ['Morská', '#2f7f8f']
+    ['Citrónová žltá', '#f2e34c'], ['Kanárikovo žltá', '#ffe135'], ['Šafranová', '#f4c430'], ['Kadmiová žltá', '#f7b500'],
+    ['Jantárová', '#ffbf00'], ['Horčicová', '#d4a017'], ['Neapolská žltá', '#f5d78e'], ['Medová', '#e0a030'],
+    ['Okrová', '#cc7722'], ['Zlatý oker', '#c99a3b'], ['Surová siena', '#d68a59'], ['Pálená siena', '#e97451'],
+    ['Pálená umbra', '#8a3324'], ['Surová umbra', '#826644'], ['Terakota', '#e2725b'], ['Tehlová', '#b5523b'],
+    ['Hrdzavá', '#b7410e'], ['Medená', '#b87333'], ['Bronzová', '#a9743a'], ['Karamelová', '#c68e4e'],
+    ['Tekvicová', '#f07818'], ['Mandarínková', '#f28500'], ['Broskyňová', '#ffcba4'], ['Marhuľová', '#fbb27f'],
+    ['Koralová', '#ff7f50'], ['Lososová', '#fa8072'], ['Šarlátová', '#e8321e'], ['Rumelková', '#e34234'],
+    ['Kadmiová červená', '#d22b2b'], ['Karmínová', '#b0122f'], ['Rubínová', '#9b111e'], ['Granátová', '#7b2030'],
+    ['Bordová', '#6d1a2d'], ['Burgundská', '#800020'], ['Mahagónová', '#7a3020'], ['Púdrovo ružová', '#e8c4c0'],
+    ['Staroružová', '#c98f93'], ['Flamingová', '#fc8eac'], ['Lososovo ružová', '#ff9a9a'], ['Fuksiová', '#d6338a'],
+    ['Purpurová', '#a3246e'], ['Malinová', '#c72c5b'], ['Cyklaménová', '#e05aa0'], ['Magenta', '#c8237f'],
+    ['Marenová', '#a8324a'], ['Slivková', '#6b2c56'], ['Baklažánová', '#4a2545'], ['Ametystová', '#9966cc'],
+    ['Orgovánová', '#c8a2c8'], ['Levanduľová', '#b09fd8'], ['Fialková', '#7a4fb0'], ['Vresová', '#9e7bb5'],
+    ['Indigo', '#3f2f83'], ['Ultramarín', '#2a3fa5'], ['Kobaltová modrá', '#1f4fb5'], ['Zafírová', '#1c4fa0'],
+    ['Pruská modrá', '#15395b'], ['Polnočná modrá', '#1c2450'], ['Azúrová', '#2f8fe0'], ['Nevädzová', '#6495ed'],
+    ['Blankytná', '#87bfea'], ['Bledomodrá', '#b9d3ea'], ['Oceľová modrá', '#4f81b0'], ['Denimová', '#5678a4'],
+    ['Bridlicová', '#6a7b90'], ['Holubia modrá', '#8fa3bf'], ['Petrolejová', '#175e6c'], ['Tyrkysová', '#30b5a8'],
+    ['Akvamarínová', '#7fd8c8'], ['Azúrovo zelená', '#2f9f9f'], ['Mätová', '#a6dfc0'], ['Patinová', '#5f9e85'],
+    ['Malachitová', '#1b9b5a'], ['Smaragdová', '#1f9a62'], ['Nefritová', '#2f8f63'], ['Viridiánová', '#40826d'],
+    ['Fľaškovo zelená', '#1f4a38'], ['Jedľová', '#2c5540'], ['Machová', '#7b8b45'], ['Olivová', '#7a7a30'],
+    ['Šalviová', '#a3b18a'], ['Pistáciová', '#a9ca80'], ['Limetková', '#b5d334'], ['Hrášková', '#7fb54a'],
+    ['Trávová', '#4f9a35'], ['Chartreuse', '#c6e020'], ['Khaki', '#b5a677'], ['Piesková', '#d9c08f'],
+    ['Béžová', '#dcc8a8'], ['Slonová kosť', '#f4efdc'], ['Vanilková', '#f3e5ab'], ['Krémová', '#f7ecd0'],
+    ['Ľanová', '#e6dccb'], ['Taupe', '#857568'], ['Kakaová', '#6f4a36'], ['Gaštanová', '#7a4030'],
+    ['Čokoládová', '#4d2f24'], ['Sépiová', '#664a30'], ['Perleťová', '#e6e3dc'], ['Popolavá', '#b4b3ae'],
+    ['Holubia sivá', '#92949c'], ['Kamenná sivá', '#86837a'], ['Grafitová', '#484a50'], ['Antracitová', '#30333a'],
+    ['Ebenová', '#25211f'],
   ].map(([name, hex]) => ({ name, lab: rgbToLab(hexToRgb(hex)) }));
 
-  function nameOf(rgb) {
+  /** Najbližší zaužívaný názov a jeho vzdialenosť (ΔE). */
+  function nearestName(rgb) {
     const lab = rgbToLab(rgb);
     let best = NAMES[0], bd = Infinity;
     for (const n of NAMES) {
       const d = deltaE2000(lab, n.lab);
       if (d < bd) { bd = d; best = n; }
     }
-    return best.name;
+    return { name: best.name, distance: bd };
   }
 
-  global.Color = { hexToRgb, rgbToHex, mix, rgbToLab, deltaE2000, matchPercent, nameOf };
+  global.Color = { hexToRgb, rgbToHex, mix, rgbToLab, deltaE2000, matchPercent, nearestName };
 })(window);
