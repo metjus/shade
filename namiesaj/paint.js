@@ -25,6 +25,8 @@
   uniform vec4 d0, d1; uniform float d2;
   uniform vec4 m0, m1; uniform float m2;   // pomer celej zmesi
   uniform float pool, settle, keep;        // polomer hromady, návrat k jej tvaru, dorovnanie pomeru
+  uniform vec2 mid;              // stred hromady
+  uniform float edge[48];        // jej obrys: polomer v 48 smeroch, násobok pool
   layout(location=0) out vec4 o0;
   layout(location=1) out vec4 o1;
   layout(location=2) out vec4 o2;
@@ -35,16 +37,23 @@
   float wobble(float t, float k){
     return .055*sin(3.*t+k) + .035*sin(5.*t-k*1.7) + .05*sin(2.*t+k*.6);
   }
-  float rim(vec2 x){ return length(x) - pool*(1. + wobble(atan(x.y,x.x), 1.3)); }
+  float rim(vec2 x){
+    x -= mid;
+    float t = (atan(x.y,x.x)/6.2831853 + 1.)*48., f = fract(t); int i = int(t);
+    float a = edge[(i+47)%48], b = edge[i%48], c = edge[(i+1)%48], d = edge[(i+2)%48];
+    // hladká krivka cez susedné body obrysu
+    float e = (a*(1.-f)*(1.-f)*(1.-f) + b*(3.*f*f*f-6.*f*f+4.) + c*(-3.*f*f*f+3.*f*f+3.*f+1.) + d*f*f*f)/6.;
+    return length(x) - pool*e;
+  }
   float thick(vec2 z){
     return dot(texture(t0,z),vec4(1)) + dot(texture(t1,z),vec4(1)) + texture(t2,z).r;
   }
   // Prúdová funkcia ťahu: rýchlosť z nej je bez zdrojov, farba teda nikde nepribúda ani nemizne.
-  // Pri okraji hromady slabne, preto farba tečie popri ňom a neodtrhne sa.
+  // Obrys hromady sa hýbe tým istým prúdením (pozri move), preto sa dá naťahovať, ale neodtrhne sa.
   float stream(vec2 x, vec2 c, vec2 mv){
     vec2 r = x - c;
     float k = dot(r,r)/(rad*rad*.42);
-    return (mv.x*r.y - mv.y*r.x)/(1.+k) * mix(1., .12, smoothstep(-.06,.02,rim(x)));
+    return (mv.x*r.y - mv.y*r.x)/(1.+k) * mix(1., .8, smoothstep(-.06,.02,rim(x)));
   }
   // Ostré prevzorkovanie (Catmull-Rom), aby sa pruhy nerozmazali samy od seba.
   vec4 sharp(sampler2D t, vec2 z, vec2 n){
@@ -58,7 +67,7 @@
   void main(){
     vec2 n = vec2(textureSize(t0,0));
     vec2 x = (uv - .5) * dim, mv = b - a, src = x;
-    if (length(x) > pool*1.14 + .1) { o0 = o1 = o2 = vec4(0); return; }   // ďaleko od hromady nič nie je
+    if (length(x-mid) > pool*1.65 + .1) { o0 = o1 = o2 = vec4(0); return; }   // ďaleko od hromady nič nie je
     float len = length(mv), w = 0., s = 0., load = 0., m = 0., dr = 1.;
     if (len > 1e-6) {
       vec2 c = (a+b)*.5, dir = mv/len, side = vec2(-dir.y, dir.x);
@@ -68,7 +77,7 @@
       vec2 u = vec2(stream(x+vec2(0,e),c,mv) - stream(x-vec2(0,e),c,mv),
                     stream(x-vec2(e,0),c,mv) - stream(x+vec2(e,0),c,mv)) / (2.*e);
       s = dot(x-c, side)/rad;
-      w = 1. - smoothstep(.45, 1., length(x-c)/rad);
+      w = 1. - smoothstep(.6, 1.1, length(x-c)/rad);
       u += mv * w * .3 * rough * blade(s) * smoothstep(.0,-.06,rim(x));   // nerovná hrana špachtle ťahá pruhy
       src = x - u*load;
     }
@@ -80,7 +89,7 @@
       float px = 1.2/n.y*dim.y/sqrt(drop.w);
       m = 1. - smoothstep(1.-px, 1.+px, dr);
       src = drop.xy + e*sqrt(max(d - (drop.w-drop.z)*k, 0.)/max(d,1e-9));
-      src /= zoom;
+      src = mid + (src-mid)/zoom;
     }
     vec2 q = src/dim + .5;
     vec4 c0, c1; vec2 c2;
@@ -94,7 +103,7 @@
       // okraj preberá farbu od najbližšej farby smerom k stredu
       c0 = m0; c1 = m1; c2 = vec2(m2,0.);
       for (int i=1;i<=9;i++) {
-        vec2 z = x*(1.-float(i)*.03)/dim + .5;
+        vec2 z = (mid + (x-mid)*(1.-float(i)*.03))/dim + .5;
         float e = thick(z);
         if (e > .3) { c0 = texture(t0,z)/e; c1 = texture(t1,z)/e; c2 = vec2(texture(t2,z).r/e, 0.); break; }
       }
@@ -311,6 +320,12 @@
     const G = target(1, 1, 3);
     let W = 0, H = 0, sw = 0, sh = 0, dim = [1, 1], A, B, C;
     let mixR = new Array(9).fill(0), pool = 0;
+    const EDGE = 48, EDGE_REST = Array.from({ length: EDGE }, (_, i) => {
+      const t = i / EDGE * Math.PI * 2;
+      return 1 + 0.055 * Math.sin(3 * t + 1.3) + 0.035 * Math.sin(5 * t - 2.21) + 0.05 * Math.sin(2 * t + 0.78);
+    });
+    const EDGE_SIZE = EDGE_REST.reduce((s, v) => s + v * v, 0);
+    let mid = [0, 0], edge = EDGE_REST.slice();
     const ratio = (pr) => {
       gl.uniform4fv(pr.u('m0'), mixR.slice(0, 4)); gl.uniform4fv(pr.u('m1'), mixR.slice(4, 8)); gl.uniform1f(pr.u('m2'), mixR[8]);
     };
@@ -346,6 +361,7 @@
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, sw, sh);
       }
       bind(sim, A.tex.concat(G.tex));
+      gl.uniform2fv(sim.u('mid'), mid); gl.uniform1fv(sim.u('edge'), edge);
       gl.uniform1f(sim.u('rough'), s.rough == null ? 1 : s.rough); gl.uniform1f(sim.u('keep'), s.keep || 0); gl.uniform1f(sim.u('settle'), s.settle || 0);
       gl.uniform1f(sim.u('pool'), s.pool || pool); gl.uniform1f(sim.u('zoom'), s.zoom || 1);
       gl.uniform2fv(sim.u('dim'), dim);
@@ -423,6 +439,11 @@
       const g0 = d.t, g1 = Math.min(1, to), ease = g => g * (2 - g);
       d.t = g1;
       const e0 = ease(g0), e1 = ease(g1);
+      if (d.shape) {
+        const [o, n] = d.shape;
+        mid = o.mid.map((v, i) => v + (n.mid[i] - v) * e1);
+        edge = o.edge.map((v, i) => v + (n.edge[i] - v) * e1);
+      }
       step({
         drop: [d.x, d.y, d.r2 * e0, d.r2 * e1], pigment: d.pigment, seed: d.seed,
         zoom: Math.pow(d.zoom, e1 - e0), pool: d.from + (pool - d.from) * e1, settle: 0.3
@@ -435,13 +456,67 @@
         land(d, d.t + dt / 0.22);
         if (d.t >= 1) drops.shift();
       }
-      if (hand) for (const pt of hand.queue.splice(0, 10)) stroke(pt);
+      if (hand && !drops.length) for (const pt of hand.queue.splice(0, 10)) stroke(pt);
       if (relax > 0 && !drops.length) { relax--; step({ settle: 0.12, keep: 0.3 }); }
       render();
       if (drops.length || relax > 0 || (hand && hand.queue.length)) requestAnimationFrame(frame); else running = false;
     }
+    const rimAt = (x, y) => {
+      const dx = x - mid[0], dy = y - mid[1], t = (Math.atan2(dy, dx) / (Math.PI * 2) + 1) * EDGE, i = Math.floor(t), f = t - i;
+      return Math.hypot(dx, dy) - pool * (edge[i % EDGE] * (1 - f) + edge[(i + 1) % EDGE] * f);
+    };
+    const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    /** Posunie obrys hromady tým istým prúdením, aké v shaderi hýbe farbou. */
+    function move(a, b, rad) {
+      const mx = b[0] - a[0], my = b[1] - a[1], len = Math.hypot(mx, my);
+      if (len < 1e-6 || !pool) return;
+      const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+      let load = 0;
+      for (let i = -2; i <= 2; i++) load += (1 - smooth(-0.05, 0.01, rimAt(cx - my / len * rad * i * 0.3, cy + mx / len * rad * i * 0.3))) * 0.9 / 5;
+      load = smooth(0.04, 0.5, load);
+      if (!load) return;
+      const psi = (x, y) => {
+        const rx = x - cx, ry = y - cy;
+        return (mx * ry - my * rx) / (1 + (rx * rx + ry * ry) / (rad * rad * 0.42)) * (1 - 0.2 * smooth(-0.06, 0.02, rimAt(x, y)));
+      };
+      const e = 0.002, lx = dim[0] / 2 - 0.03, ly = dim[1] / 2 - 0.03;
+      const pts = edge.map((k, i) => {
+        const t = i / EDGE * Math.PI * 2, x = mid[0] + Math.cos(t) * k * pool, y = mid[1] + Math.sin(t) * k * pool;
+        const u = (psi(x, y + e) - psi(x, y - e)) / (2 * e) * load, v = (psi(x - e, y) - psi(x + e, y)) / (2 * e) * load;
+        return [Math.max(-lx, Math.min(lx, x + u)), Math.max(-ly, Math.min(ly, y + v))];
+      });
+      const o = outline(pts, 0.008);
+      if (o) { mid = o.mid; edge = o.edge; }
+    }
+    /** Z bodov spraví obrys: stred = ťažisko, polomery v pevných smeroch, stály objem. */
+    function outline(pts, k) {
+      let area = 0, gx = 0, gy = 0;
+      pts.forEach((p, i) => {
+        const q = pts[(i + 1) % EDGE], c = p[0] * q[1] - q[0] * p[1];
+        area += c / 2; gx += (p[0] + q[0]) * c / 6; gy += (p[1] + q[1]) * c / 6;
+      });
+      if (area < 1e-5) return null;
+      const mid = [gx / area, gy / area];
+      const polar = pts.map(p => {
+        const x = p[0] - mid[0], y = p[1] - mid[1];
+        return [(Math.atan2(y, x) + Math.PI * 2) % (Math.PI * 2), Math.hypot(x, y) / pool];
+      }).sort((p, q) => p[0] - q[0]);
+      const next = EDGE_REST.map((_, i) => {
+        const t = i / EDGE * Math.PI * 2;
+        let j = polar.findIndex(p => p[0] >= t);
+        if (j < 0) j = 0;
+        const q = polar[j], p = polar[(j + EDGE - 1) % EDGE], full = Math.PI * 2;
+        const span = (q[0] - p[0] + full) % full, at = (t - p[0] + full) % full;
+        return p[1] + (q[1] - p[1]) * (span > 1e-6 ? Math.min(1, at / span) : 0);
+      });
+      const soft = next.map((v, i) => Math.min(1.6, Math.max(0.55, v * (1 - 2 * k) + (next[(i + 1) % EDGE] + next[(i + EDGE - 1) % EDGE]) * k)));
+      const size = Math.sqrt(EDGE_SIZE / soft.reduce((s, v) => s + v * v, 0));
+      return { mid, edge: soft.map(v => v * size) };
+    }
     function stroke(pt) {
-      step({ a: hand.prev, b: pt, rad: Math.max(BRUSH, pool * 0.42), seed: handSeed, settle: 0.05, keep: 0.3 });
+      const rad = Math.max(BRUSH, pool * 0.42), from = hand.prev;
+      step({ a: from, b: pt, rad, seed: handSeed, settle: 0.05, keep: 0.3 });
+      move(from, pt, rad);
       relax = 18;
       hand.prev = pt;
     }
@@ -460,27 +535,37 @@
     /** Kvapne pigment do hromady; amount 1 = celá, 0.5 = polovičná. */
     function add(index, amounts, amount) {
       flush();
-      if (!total) placed = 0;
+      if (!total) { placed = 0; mid = [0, 0]; edge = EDGE_REST.slice(); }
       const before = total, from = pool;
       setMix(amounts);
       const share = amount / total;
-      const th = placed * 2.4 + 0.6, r = placed ? pool * (0.42 + 0.2 * ((placed * 0.618) % 1)) : 0;
+      const th = placed * 2.4 + 0.6, r = placed ? pool * edge[Math.floor((th / (Math.PI * 2) % 1) * EDGE)] * (0.36 + 0.2 * ((placed * 0.618) % 1)) : 0;
       placed++;
-      drops.push({
-        x: Math.cos(th) * r, y: Math.sin(th) * r, r2: pool * pool * share, pigment: index, seed: Math.random() * 9, t: 0,
-        from: from || pool * 0.3, zoom: before ? Math.sqrt(1 - share) * pool / from : 1
-      });
+      const x = mid[0] + Math.cos(th) * r, y = mid[1] + Math.sin(th) * r, r2 = pool * pool * share;
+      const zoom = before ? Math.sqrt(1 - share) * pool / from : 1;
+      let shape = null;
+      if (before) {
+        // kvapka odtlačí aj okraj hromady
+        const o = outline(edge.map((v, i) => {
+          const t = i / EDGE * Math.PI * 2, R = v * from * zoom;
+          const ex = mid[0] + Math.cos(t) * R - x, ey = mid[1] + Math.sin(t) * R - y;
+          const f = Math.sqrt(1 + r2 / Math.max(1e-6, ex * ex + ey * ey));
+          return [x + ex * f, y + ey * f];
+        }), 0.02);
+        if (o) shape = [{ mid, edge }, o];
+      }
+      drops.push({ x, y, r2, zoom, shape, pigment: index, seed: Math.random() * 9, t: 0, from: from || pool * 0.3 });
       wake();
     }
     function clear() { flush(); relax = 0; wipe(); setMix(new Array(9).fill(0)); wake(); }
     function save() {
       flush();
-      const s = { t: target(sw >> 1, sh >> 1, 3), dim, placed };
+      const s = { t: target(sw >> 1, sh >> 1, 3), dim, placed, mid, edge };
       copyTo(A, dim, s.t, dim);
       return s;
     }
     function restore(s, amounts) {
-      flush(); relax = 0; setMix(amounts); placed = s.placed;
+      flush(); relax = 0; setMix(amounts); placed = s.placed; mid = s.mid; edge = s.edge;
       copyTo(s.t, s.dim, A, dim); drop3(s.t);
       wake();
     }
