@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Namiešaj – hra na miešanie farieb</title>
+<meta name="description" content="Namiešaj presne zadanú farbu z kvapiek pigmentu. Denná výzva, náhodné farby a skóre presnosti.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="glow glow-a" aria-hidden="true"></div>
+<div class="glow glow-b" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="./">Namiešaj<span>.</span></a>
+  <nav class="modes" aria-label="Režim hry">
+    <button class="mode is-on" data-mode="daily" type="button">Denná farba</button>
+    <button class="mode" data-mode="random" type="button">Náhodná</button>
+    <label class="mode mode-pick">
+      Vlastná
+      <input id="pick" type="color" value="#5678a4" aria-label="Vyber si vlastnú cieľovú farbu">
+    </label>
+  </nav>
+</header>
+
+<main class="game">
+  <section class="target" aria-live="polite">
+    <div class="compare">
+      <div class="swatch swatch-target" id="swatchTarget"><span>cieľ</span></div>
+      <div class="swatch swatch-mix" id="swatchMix"><span>tvoja zmes</span></div>
+    </div>
+    <div class="meta">
+      <p class="eyebrow" id="modeLabel">Denná farba</p>
+      <h1 id="targetName">…</h1>
+      <p class="hex"><code id="targetHex">#000000</code></p>
+      <div class="score">
+        <strong id="score">–</strong>
+        <div class="score-side">
+          <span class="verdict" id="verdict">Pridaj prvú kvapku</span>
+          <span class="best">Najlepšie: <b id="best">–</b></span>
+        </div>
+      </div>
+      <div class="bar"><i id="scoreBar"></i></div>
+    </div>
+  </section>
+
+  <section class="board">
+    <canvas id="canvas" aria-label="Paleta s miešanou farbou"></canvas>
+    <div class="board-actions">
+      <button type="button" id="undo" class="ghost">Späť</button>
+      <button type="button" id="clear" class="ghost">Zotrieť</button>
+      <button type="button" id="reveal" class="ghost">Ukáž recept</button>
+      <button type="button" id="next" class="solid">Ďalšia farba</button>
+    </div>
+    <p class="recipe" id="recipe" hidden></p>
+  </section>
+
+  <section class="paints" aria-label="Farby">
+    <div class="tubes" id="tubes"></div>
+    <p class="hint">Klikni na farbu a pridaj kvapku. Pravým klikom alebo dlhým podržaním kvapku uberieš.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Farby sa miešajú ako skutočné pigmenty (Kubelka–Munk cez <a href="https://github.com/rvanwijnen/spectral.js">spectral.js</a>), presnosť sa počíta podľa CIEDE2000.</p>
+  <p>© 2026 shade.sk</p>
+</footer>
+
+<script src="vendor/spectral.min.js"></script>
+<script src="color.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
