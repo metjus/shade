@@ -93,10 +93,8 @@
     );
   }
 
-  /** Zhoda v percentách: ΔE 0 = 100 %, ΔE 1 (okom ledva vidno) ≈ 96 %, ΔE 5 ≈ 80 %. */
-  function matchPercent(rgbA, rgbB) {
-    return 100 * Math.exp(-deltaE2000(rgbToLab(rgbA), rgbToLab(rgbB)) / 22);
-  }
+  /** Zhoda v percentách z ΔE: 0 = 100 %, 1 (okom ledva vidno) ≈ 96 %, 5 ≈ 80 %. */
+  function percentFor(d) { return 100 * Math.exp(-d / 22); }
 
   // Zaužívané názvy odtieňov (výtvarné potreby, vzorkovníky). Vyberá sa najbližší podľa ΔE.
   const NAMES = [
@@ -140,5 +138,5 @@
     return { name: best.name, distance: bd };
   }
 
-  global.Color = { hexToRgb, rgbToHex, mix, rgbToLab, deltaE2000, matchPercent, nearestName };
+  global.Color = { hexToRgb, rgbToHex, mix, rgbToLab, deltaE2000, percentFor, nearestName };
 })(window);

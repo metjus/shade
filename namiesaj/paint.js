@@ -21,7 +21,7 @@
   uniform vec3 drop;             // x, y, polomer (0 = žiadna kvapka)
   uniform vec4 d0, d1; uniform float d2;
   uniform vec4 m0, m1; uniform float m2;   // cieľový pomer celej zmesi
-  uniform float blend, settle, pool, ridge;
+  uniform float ridge, knead;    // knead = ako silno ťah mieša
   layout(location=0) out vec4 o0;
   layout(location=1) out vec4 o1;
   layout(location=2) out vec4 o2;
@@ -62,23 +62,25 @@
       h = mix(h, nh, m);
     }
 
-    // Hromada sa drží pokope a má objem podľa počtu kvapiek.
-    float t = atan(x.y, x.x);
-    float r = length(x) - pool*(1. + wobble(t, 1.3));
-    float shape = pool > 0. ? (1.-smoothstep(-.055, .012, r)) * (.82 + .12*smoothstep(-.2,-.05,r)) : 0.;
-    float nh = clamp(mix(h, shape, settle), 0., 1.7);
-
-    if (h > 2e-2) { c0 /= h; c1 /= h; c2 /= h; } else {
-      // nový okraj preberá farbu od najbližšej farby smerom k stredu
-      c0 = m0; c1 = m1; c2 = m2;
-      for (int i=1;i<=6;i++) {
-        vec2 z = x*(1.-float(i)*.035)/dim + .5;
-        vec4 e0 = texture(t0,z), e1 = texture(t1,z); float e2 = texture(t2,z).r;
-        float e = dot(e0,vec4(1)) + dot(e1,vec4(1)) + e2;
-        if (e > .02) { c0 = e0/e; c1 = e1/e; c2 = e2/e; break; }
+    // Miešanie: pod ťahom sa farba spája len s tým, čo je naozaj vedľa nej.
+    if (knead > 0. && w > 0. && h > 2e-2) {
+      vec4 a0 = c0, a1 = c1; float a2 = c2;
+      for (int i=0;i<8;i++) {
+        float t = float(i)*2.399 + seed, l = rad*(.18 + .5*float(i)/8.);
+        vec2 z = q + vec2(cos(t),sin(t))*l/dim;
+        a0 += texture(t0,z); a1 += texture(t1,z); a2 += texture(t2,z).r;
       }
+      float ah = dot(a0,vec4(1)) + dot(a1,vec4(1)) + a2;
+      a0 /= ah; a1 /= ah; a2 /= ah;
+      float f = knead*w;
+      vec4 n0 = mix(c0/h,a0,f), n1 = mix(c1/h,a1,f); float n2 = mix(c2/h,a2,f);
+      // Takmer premiešaná farba sa dotiahne na presný pomer kvapiek (vyrovná nepresnosť simulácie).
+      float off = dot(abs(n0-m0),vec4(1)) + dot(abs(n1-m1),vec4(1)) + abs(n2-m2);
+      float pull = min(1., f*1.1)*(1.-smoothstep(.2,.8,off));
+      h = mix(h, min(ah/9.,1.), f*.25);
+      c0 = mix(n0,m0,pull)*h; c1 = mix(n1,m1,pull)*h; c2 = mix(n2,m2,pull)*h;
     }
-    c0 = mix(c0,m0,blend)*nh; c1 = mix(c1,m1,blend)*nh; c2 = mix(c2,m2,blend)*nh;
+    if (h > 1.5) { float k = 1.5/h; c0 *= k; c1 *= k; c2 *= k; }
     o0 = c0; o1 = c1; o2 = vec4(c2,0.,0.,1.);
   }`;
 
@@ -90,6 +92,7 @@
   uniform vec4 k0[38], k1[38], k2[38];   // K/S pigmentov; k2 = (pigment 9, váhy RGB)
   uniform vec4 w0, w1; uniform float w2;
   uniform vec4 m0, m1; uniform float m2;
+  uniform bool enc;                      // sRGB výstup na odčítanie výsledku
   void main(){
     vec4 a = texture(t0,uv), b = texture(t1,uv); float c = texture(t2,uv).r;
     float h = dot(a,vec4(1)) + dot(b,vec4(1)) + c;
@@ -101,7 +104,20 @@
       float ks = (dot(a,k0[i]) + dot(b,k1[i]) + c*k2[i].x)/sum;
       rgb += (1. + ks - sqrt(ks*ks + 2.*ks)) * k2[i].yzw;
     }
-    o = vec4(clamp(rgb,0.,1.), h);
+    rgb = clamp(rgb,0.,1.);
+    if (enc) rgb = mix(12.92*rgb, 1.055*pow(rgb,vec3(1./2.4))-.055, step(.0031308,rgb));
+    o = vec4(rgb, h);
+  }`;
+
+  // Kópia stavu (krok späť, zmena veľkosti okna).
+  const COPY = `#version 300 es
+  precision highp float;
+  in vec2 uv; uniform sampler2D t0, t1, t2; uniform vec2 to, from;
+  layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+  void main(){
+    vec2 q = (uv-.5)*to/from + .5;
+    float k = all(lessThan(abs(q-.5),vec2(.5))) ? 1. : 0.;
+    o0 = texture(t0,q)*k; o1 = texture(t1,q)*k; o2 = texture(t2,q)*k;
   }`;
 
   // Svetlo, lesk a tieň. Rovná plocha má presne farbu zmesi.
@@ -175,7 +191,7 @@
       const cache = {};
       return { pr, u: n => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(pr, n))) };
     }
-    const sim = program(SIM), tint = program(TINT), light = program(LIGHT);
+    const sim = program(SIM), tint = program(TINT), light = program(LIGHT), copy = program(COPY);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -197,16 +213,17 @@
     gl.uniform4fv(tint.u('k0'), k0); gl.uniform4fv(tint.u('k1'), k1); gl.uniform4fv(tint.u('k2'), k2);
     gl.uniform4fv(tint.u('w0'), wts.slice(0, 4)); gl.uniform4fv(tint.u('w1'), wts.slice(4, 8)); gl.uniform1f(tint.u('w2'), wts[8]);
 
-    function texture(w, h) {
+    function texture(w, h, bytes) {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      if (bytes) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
         [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       return t;
     }
-    function target(w, h, n) {
-      const tex = Array.from({ length: n }, () => texture(w, h));
+    function target(w, h, n, bytes) {
+      const tex = Array.from({ length: n }, () => texture(w, h, bytes));
       const fb = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       const at = tex.map((t, i) => {
@@ -215,7 +232,7 @@
       });
       gl.drawBuffers(at);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      return { tex, fb };
+      return { tex, fb, w, h };
     }
     function bind(pr, texs) {
       gl.useProgram(pr.pr);
@@ -231,13 +248,27 @@
       gl.uniform4fv(pr.u('m0'), mixR.slice(0, 4)); gl.uniform4fv(pr.u('m1'), mixR.slice(4, 8)); gl.uniform1f(pr.u('m2'), mixR[8]);
     };
 
-    function allocate(pw, ph, short) {
-      for (const t of [A, B, C]) if (t) { t.tex.forEach(x => gl.deleteTexture(x)); gl.deleteFramebuffer(t.fb); }
+    const drop3 = t => { if (t) { t.tex.forEach(x => gl.deleteTexture(x)); gl.deleteFramebuffer(t.fb); } };
+    function copyTo(src, srcDim, dst, dstDim) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb); gl.viewport(0, 0, dst.w, dst.h);
+      bind(copy, src.tex);
+      gl.uniform2fv(copy.u('to'), dstDim); gl.uniform2fv(copy.u('from'), srcDim);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function allocate(pw, ph, short, keep) {
+      const old = A, oldDim = dim;
+      drop3(B); drop3(C);
       W = pw; H = ph; canvas.width = W; canvas.height = H;
       const m = Math.min(W, H);
       dim = [W / m, H / m];
       sw = Math.round(dim[0] * short); sh = Math.round(dim[1] * short);
       A = target(sw, sh, 3); B = target(sw, sh, 3); C = target(sw, sh, 1);
+      if (old && keep) copyTo(old, oldDim, A, dim);
+      drop3(old);
+    }
+    function wipe() {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     }
     function step(s) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, sw, sh);
@@ -249,13 +280,13 @@
       const d = new Array(9).fill(0); if (s.drop) d[s.pigment] = 1;
       gl.uniform4fv(sim.u('d0'), d.slice(0, 4)); gl.uniform4fv(sim.u('d1'), d.slice(4, 8)); gl.uniform1f(sim.u('d2'), d[8]);
       ratio(sim);
-      gl.uniform1f(sim.u('ridge'), s.ridge || 1); gl.uniform1f(sim.u('blend'), s.blend || 0); gl.uniform1f(sim.u('settle'), s.settle || 0); gl.uniform1f(sim.u('pool'), s.pool || 0);
+gl.uniform1f(sim.u('ridge'), s.ridge || 1); gl.uniform1f(sim.u('knead'), s.knead || 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       [A, B] = [B, A];
     }
     function render() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, C.fb); gl.viewport(0, 0, sw, sh);
-      bind(tint, A.tex); ratio(tint);
+      bind(tint, A.tex); ratio(tint); gl.uniform1i(tint.u('enc'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
       bind(light, C.tex);
@@ -268,7 +299,7 @@
       allocate(size, size, 200);
       return pigments.map((p, i) => {
         mixR = new Array(9).fill(0); mixR[i] = 1;
-        step({ settle: 1, pool: 0 });
+        wipe();
         const turn = i * 1.9 + 0.4;
         step({ drop: [0, 0, 0.36], pigment: i, seed: i * 2.1 + 1 });
         let prev = null;
@@ -291,22 +322,20 @@
         return c;
       });
     }
+    const BRUSH = 0.115;
     const dabs = samples(opts.sampleSize);
     mixR = new Array(9).fill(0);
 
     // ---------- priebeh ----------
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let total = 0, pool = 0, drops = [], stir = null, stirs = 0, last = 0, running = false, clearing = 0;
+    let total = 0, drops = [], last = 0, running = false, placed = 0;
     let hand = null, handSeed = 0;
 
-    const poolFor = n => (n ? Math.min(0.4, 0.17 + 0.055 * Math.sqrt(n)) : 0);
     function resize() {
       const r = canvas.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
       if (!w || !h || (w === W && h === H)) return;
-      allocate(w, h, Math.min(520, Math.round(Math.min(w, h) * 0.8)));
-      if (total) step({ settle: 1, pool, blend: 1 });
+      allocate(w, h, Math.min(520, Math.round(Math.min(w, h) * 0.8)), true);
       render();
     }
     function wake() {
@@ -314,69 +343,68 @@
       running = true; last = performance.now();
       requestAnimationFrame(frame);
     }
+    function land(d, g) {
+      step({ drop: [d.x, d.y, d.r * (0.35 + 0.65 * Math.sin(g * Math.PI / 2))], pigment: d.pigment, seed: d.seed });
+    }
     function frame(now) {
       const dt = Math.min(0.04, Math.max(0.001, (now - last) / 1000)); last = now;
-      const moving = drops.length || stir || hand && hand.queue.length || clearing > 0;
-
-      for (const d of drops) {
-        d.t += dt / 0.16;
-        const g = Math.min(1, d.t);
-        step({ drop: [d.x, d.y, d.r * (0.35 + 0.65 * Math.sin(g * Math.PI / 2))], pigment: d.pigment, seed: d.seed });
-      }
+      for (const d of drops) { d.t = Math.min(1, d.t + dt / 0.16); land(d, d.t); }
       drops = drops.filter(d => d.t < 1);
-
-      if (stir && !drops.length) {
-        const n = 5;
-        for (let i = 0; i < n; i++) {
-          stir.t = Math.min(1, stir.t + dt / n / stir.dur);
-          const u = stir.t, th = stir.a0 + stir.dir * u * 15;
-          const r = pool * (0.52 + 0.26 * Math.sin(u * 9 + stir.a0)) * (1 - 0.45 * u * u);
-          const pt = [Math.cos(th) * r, Math.sin(th) * r * 0.96];
-          const e = u * u;
-          step({
-            a: stir.prev || pt, b: pt, rad: pool * (0.5 - 0.16 * u), seed: stir.seed,
-            blend: 1 - Math.exp(-dt / n * (0.3 + 13 * e)), settle: 1 - Math.exp(-dt / n * 5 * (1 - u) * (1 - u)), pool, ridge: 1.9
-          });
-          stir.prev = pt;
-        }
-        if (stir.t >= 1) { step({ blend: 1 }); stir = null; }
-      }
-      if (hand && hand.queue.length) {
-        for (const pt of hand.queue.splice(0, 12)) {
-          step({ a: hand.prev, b: pt, rad: 0.085, seed: handSeed, blend: 0.004 });
-          hand.prev = pt;
-        }
-      }
-      if (clearing > 0) {
-        clearing -= dt / 0.35;
-        step({ settle: clearing <= 0 ? 1 : 1 - Math.exp(-dt * 14), pool: 0 });
-      }
+      if (hand) for (const pt of hand.queue.splice(0, 14)) stroke(pt);
       render();
-      if (moving) requestAnimationFrame(frame); else running = false;
+      if (drops.length || (hand && hand.queue.length)) requestAnimationFrame(frame); else running = false;
+    }
+    function stroke(pt) {
+      const len = Math.hypot(pt[0] - hand.prev[0], pt[1] - hand.prev[1]);
+      step({ a: hand.prev, b: pt, rad: BRUSH, seed: handSeed, knead: 1 - Math.exp(-len / BRUSH * 0.55) });
+      hand.prev = pt;
+    }
+    // Dokončí rozpracované kvapky a ťahy naraz (pred uložením alebo vyhodnotením).
+    function flush() {
+      for (const d of drops) land(d, 1);
+      drops = [];
+      if (hand) for (const pt of hand.queue.splice(0)) stroke(pt);
     }
 
-    function setMix(counts) {
-      total = counts.reduce((x, y) => x + y, 0);
-      if (total) mixR = counts.map(n => n / total);
-      pool = poolFor(total);
+    function setMix(amounts) {
+      total = amounts.reduce((x, y) => x + y, 0);
+      mixR = amounts.map(n => (total ? n / total : 0));
     }
-    function startStir() {
-      if (calm) { step({ settle: 1, pool, blend: 1 }); drops = []; wake(); return; }
-      stirs++;
-      // ďalšia kvapka počas miešania ťah predĺži, nepreruší
-      stir = { t: 0, dur: 1.9, a0: stir ? stir.a0 + stir.dir * stir.t * 15 : stirs * 2.1, seed: stirs * 1.7, dir: stir ? stir.dir : (stirs % 2 ? 1 : -1), prev: null };
+    /** Kvapne pigment vedľa predošlých; amount 1 = celá, 0.5 = polovičná. */
+    function add(index, amounts, amount) {
+      flush();
+      if (!total) placed = 0;
+      setMix(amounts);
+      const th = placed * 2.4 + 0.6, r = placed ? 0.15 + 0.07 * ((placed * 0.618) % 1) : 0;
+      placed++;
+      drops.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, r: 0.118 * Math.sqrt(amount), pigment: index, seed: Math.random() * 9, t: 0 });
       wake();
     }
-    function add(index, counts) {
-      setMix(counts); clearing = 0;
-      const first = total === 1;
-      const th = Math.random() * 6.28, r = first ? 0 : pool * (0.25 + Math.random() * 0.35);
-      drops.push({ x: Math.cos(th) * r, y: Math.sin(th) * r, r: first ? pool : Math.max(0.07, pool * 0.46), pigment: index, seed: Math.random() * 9, t: 0 });
-      startStir();
+    function clear() { flush(); wipe(); setMix(new Array(9).fill(0)); wake(); }
+    function save() {
+      flush();
+      const s = { t: target(sw >> 1, sh >> 1, 3), dim, placed };
+      copyTo(A, dim, s.t, dim);
+      return s;
     }
-    function change(counts) {
-      setMix(counts); drops = [];
-      if (total) { clearing = 0; startStir(); } else { stir = null; clearing = 1; wake(); }
+    function restore(s, amounts) {
+      flush(); setMix(amounts); placed = s.placed;
+      copyTo(s.t, s.dim, A, dim); drop3(s.t);
+      wake();
+    }
+    /** Farby, ktoré sú naozaj na palete: pole [r, g, b]. */
+    function read() {
+      flush();
+      const w = Math.round(dim[0] * 110), h = Math.round(dim[1] * 110);
+      const t = target(w, h, 1, true);
+      gl.viewport(0, 0, w, h);
+      bind(tint, A.tex); ratio(tint); gl.uniform1i(tint.u('enc'), 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const px = new Uint8Array(w * h * 4), out = [];
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      drop3(t); wake();
+      for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 45) out.push([px[i], px[i + 1], px[i + 2]]);
+      return out;
     }
 
     // Rozťahovanie prstom alebo myšou; farba nesmie odísť z plochy.
@@ -388,6 +416,7 @@
     }
     canvas.addEventListener('pointerdown', e => {
       if (!total) return;
+      if (opts.onStroke) opts.onStroke();
       canvas.setPointerCapture(e.pointerId);
       handSeed = Math.random() * 9;
       hand = { prev: point(e), last: point(e), queue: [] };
@@ -400,13 +429,13 @@
       hand.last = to;
       wake();
     });
-    const release = () => { hand = null; };
+    const release = () => { if (hand) flush(); hand = null; };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
 
     new ResizeObserver(resize).observe(canvas);
     resize();
-    return { dabs, add, change };
+    return { dabs, add, clear, save, restore, discard: s => drop3(s.t), read };
   }
 
   global.Paint = { create };

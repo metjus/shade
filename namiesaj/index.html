@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Namiešaj – hra na miešanie farieb</title>
 <meta name="description" content="Namiešaj zadaný odtieň z deviatich pigmentov. Každý deň nová farba.">
-<meta name="theme-color" content="#cc7722">
+<meta name="theme-color" content="#ffffff">
 <link rel="preload" href="fonts/host-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,29 +20,34 @@
 </header>
 
 <main>
-  <section class="read">
-    <div>
-      <h1 id="name"></h1>
-      <p id="label"></p>
+  <section class="goal">
+    <div class="window">
+      <div id="target"></div>
+      <div id="mine"></div>
     </div>
-    <div class="score">
-      <output id="score" aria-live="polite"></output>
-      <p id="best"></p>
+    <p class="sides" aria-hidden="true"><span>Cieľ</span><span>Tvoja zmes</span></p>
+    <div class="read">
+      <div><h1 id="name"></h1><p id="label"></p></div>
+      <div class="score"><output id="score" aria-live="polite"></output><p id="best"></p></div>
     </div>
   </section>
 
   <section class="stage">
-    <canvas id="canvas" role="img" aria-label="Tvoja zmes na podklade v cieľovej farbe"></canvas>
+    <canvas id="canvas" role="img" aria-label="Paleta. Farbu miešaj ťahaním."></canvas>
     <p id="note" aria-live="polite"></p>
   </section>
 
-  <section class="pigments" id="pigments" aria-label="Pigmenty"></section>
+  <section class="pigments" id="pigments" aria-label="Farby"></section>
 
   <section class="actions">
     <button type="button" id="undo">Späť</button>
     <button type="button" id="clear">Zotrieť</button>
-    <button type="button" id="recipe"><span></span></button>
-    <button type="button" id="next">Ďalšia farba</button>
+    <div class="dose" role="group" aria-label="Veľkosť kvapky">
+      <button type="button" data-dose="1">Celá</button>
+      <button type="button" data-dose="0.5">Polovica</button>
+    </div>
+    <button type="button" id="more">Miešať ďalej</button>
+    <button type="button" id="finish">Hotovo</button>
   </section>
 </main>
 
