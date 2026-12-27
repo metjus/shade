@@ -76,7 +76,7 @@
 
   let paint = null;
   try {
-    paint = window.Paint.create($('canvas'), PIGMENTS, { sampleSize: 232, onStroke: () => { state.stirred = true; resume(); } });
+    paint = window.Paint.create($('canvas'), PIGMENTS, { sampleSize: 232, locked: () => state.done, onStroke: () => { state.stirred = true; update(); } });
   } catch (e) { console.warn('WebGL paleta nie je dostupná:', e); }
   if (!paint) {
     // záloha bez WebGL: plochá škvrna v už zmiešanej farbe
@@ -131,7 +131,7 @@
     if (state.history.length > UNDO) paint.discard(state.history.shift().snap);
   }
   function add(i) {
-    state.done = false;
+    if (state.done) return;
     if (total() + state.dose > MAX_DROPS) { update('Viac sa sem nezmestí.'); return; }
     remember();
     const id = PIGMENTS[i].id;
@@ -140,16 +140,17 @@
     update();
   }
   function undo() {
+    if (state.done) return;
     const h = state.history.pop();
     if (!h) return;
-    state.counts = h.counts; state.done = false;
+    state.counts = h.counts;
     paint.restore(h.snap, vector());
     update();
   }
   function clear() {
-    if (!total()) return;
+    if (!total() || state.done) return;
     remember();
-    state.counts = {}; state.done = false;
+    state.counts = {};
     paint.clear();
     update();
   }
@@ -194,8 +195,11 @@
     $('mine').style.background = C.rgbToHex(mean);
     update();
   }
-  function resume() {
-    if (state.done) state.done = false;
+  /** Tá istá farba od začiatku, s čistou plochou. */
+  function retry() {
+    state.history.forEach(h => paint.discard(h.snap));
+    Object.assign(state, { counts: {}, history: [], stirred: false, done: false });
+    paint.clear();
     update();
   }
 
@@ -212,6 +216,7 @@
     $('note').classList.toggle('low', n > 0);
     PIGMENTS.forEach((p, i) => {
       const c = state.counts[p.id] || 0, el = $('pigments').children[i];
+      el.disabled = state.done;
       el.querySelector('.count').textContent = amount(c);
       el.setAttribute('aria-label', p.name + (c ? ', kvapiek: ' + String(c).replace('.', ',') : ''));
     });
@@ -239,8 +244,13 @@
   $('pick').addEventListener('input', e => newOwn(e.target.value));
   $('undo').addEventListener('click', undo);
   $('clear').addEventListener('click', clear);
-  $('more').addEventListener('click', resume);
-  $('finish').addEventListener('click', () => (state.done ? newRandom() : finish()));
+  $('retry').addEventListener('click', retry);
+  // Hotovo sa zmení na Ďalšia farba na tom istom mieste; dvojklik nesmie preskočiť výsledok
+  let finishedAt = 0;
+  $('finish').addEventListener('click', () => {
+    if (!state.done) { finish(); finishedAt = performance.now(); }
+    else if (performance.now() - finishedAt > 700) newRandom();
+  });
 
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); return; }

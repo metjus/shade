@@ -195,7 +195,7 @@
     o0 = texture(t0,q)*k; o1 = texture(t1,q)*k; o2 = texture(t2,q)*k;
   }`;
 
-  // Svetlo, lesk a tieň. Rovná plocha má presne farbu zmesi.
+  // Matné svetlo a tieň, bez odleskov. Rovná plocha má presne farbu zmesi.
   const LIGHT = `#version 300 es
   precision highp float;
   in vec2 uv; out vec4 o;
@@ -222,18 +222,8 @@
     float cov = smoothstep(.07,.15,c.a);
 
     float dif = dot(n,L)/L.z;
-    float lit = dif > 1. ? 1. + (dif-1.)*.45 : mix(1., max(dif,0.), .62);
+    float lit = dif > 1. ? 1. + (dif-1.)*.12 : mix(1., max(dif,0.), .62);
     vec3 col = c.rgb * lit;
-
-    // odraz okna a mäkkého svetla
-    vec3 hv = normalize(L + vec3(0,0,1));
-    float sp = max(dot(n,hv),0.);
-    float flatSp = hv.z;
-    float gloss = max(0., pow(sp,110.) - pow(flatSp,110.));
-    float sheen = max(0., pow(sp,16.) - pow(flatSp,16.));
-    vec3 L2 = normalize(vec3(.75,-.35,.6)); vec3 h2 = normalize(L2+vec3(0,0,1));
-    float rim = max(0., pow(max(dot(n,h2),0.),40.) - pow(h2.z,40.));
-    col += gloss*.62 + sheen*.07 + rim*.09;
 
     // tieň na podklade
     float sh = 0., contact = 0.;
@@ -592,7 +582,7 @@
       return [Math.max(-mx, Math.min(mx, x)), Math.max(-my, Math.min(my, y))];
     }
     canvas.addEventListener('pointerdown', e => {
-      if (!total) return;
+      if (!total || (opts.locked && opts.locked())) return;
       if (opts.onStroke) opts.onStroke();
       canvas.setPointerCapture(e.pointerId);
       handSeed = Math.random() * 9;
