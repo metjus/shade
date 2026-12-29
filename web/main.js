@@ -1,0 +1,124 @@
+(()=>{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const top=$('#top'),nav=$('#nav'),menu=$('.burger'),portfolio=$('#projekty'),home=$('#landing');
+const mobile=matchMedia('(max-width:760px)'), reduce=matchMedia('(prefers-reduced-motion:reduce)');
+const valid=[...$$('.legal').map(el=>el.id),'preco-ja','spolupraca','uvod','sluzby','redizajn','projekty','kontakt'];
+const current=()=>valid.includes(location.hash.slice(1))?location.hash.slice(1):'uvod';
+function drawer(open){
+ document.body.classList.toggle('open',open);
+ nav.classList.toggle('expanded',open);
+ menu.setAttribute('aria-expanded',open);
+ menu.setAttribute('aria-label',open?'Zavrieť menu':'Otvoriť menu');
+ $('main').inert=open;$('footer').inert=open;
+}
+menu.onclick=()=>drawer(!nav.classList.contains('expanded'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape' && nav.classList.contains('expanded')){drawer(false);menu.focus()}});
+function activate(id){
+ if(id==='redizajn')id='sluzby';
+ for(let a of $$('#nav a')){
+  if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+ }
+}
+const pages=[home,portfolio,...$$('.essay,.legal')];
+let version=0;
+async function navigate(id,instant=false){
+ const target=document.getElementById(id), page=pages.includes(target)?target:home;
+ const changed=page.hidden, token=++version;
+ drawer(false);
+ const main=$('main');
+ const fade=!instant&&!reduce.matches;
+ if(fade){
+   await main.animate([{opacity:1},{opacity:0}],{duration:165,easing:'ease-in'}).finished;
+   if(token!==version)return;
+ }
+ pages.forEach(el=>el.hidden=el!==page);
+ const dest=page!==home||id==='uvod'?0:target.getBoundingClientRect().top+scrollY-(mobile.matches?0:top.offsetHeight)-8;
+ window.scrollTo({top:Math.max(0,dest),behavior:'instant'});
+ activate(id);
+ if(page.classList.contains('legal')){
+  page.querySelector('h1').focus({preventScroll:true});
+ }
+ if(fade)main.animate([{opacity:0},{opacity:1}],{duration:380,easing:'ease-out'});
+}
+history.scrollRestoration='manual';
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="#"]');
+ if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+ const id=a.hash.slice(1);
+ if(!valid.includes(id))return;
+ e.preventDefault();
+ if(location.hash!==a.hash)history.pushState(null,'',a.hash);
+ navigate(id);
+});
+addEventListener('hashchange',()=>navigate(current()));
+addEventListener('scroll',()=>{
+ top.classList.toggle('float',scrollY>16);
+ if(!home.hidden){
+  let selected='uvod';for(const id of ['sluzby','redizajn','kontakt'])if(document.getElementById(id).getBoundingClientRect().top<innerHeight*.41)selected=id;
+  activate(selected);
+ }
+},{passive:true});
+$('footer button').onclick=()=>{
+ if(!home.hidden && current()!=='uvod')history.pushState(null,'','#uvod');
+ window.scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});
+};
+const clock=new Intl.DateTimeFormat('sk-SK',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Bratislava'});
+function time(){ $('footer time').textContent=clock.format(new Date()) }
+time();setInterval(time,15000);
+mobile.addEventListener('change',()=>drawer(false));
+
+const box=$('.comparison'), versions=$$('.versions button');
+let position=44, pointer=null;
+function compare(value){
+ position=Math.max(0,Math.min(100,Math.round(value*100)/100));
+ box.style.setProperty('--pos',position+'%');
+ box.setAttribute('aria-valuenow',position);
+ box.setAttribute('aria-valuetext',Math.round(position)+' % pred redizajnom, '+Math.round(100-position)+' % po redizajne');
+ for(const b of versions)b.setAttribute('aria-pressed',String(+b.dataset.position===position));
+}
+versions.forEach(b=>b.onclick=()=>compare(+b.dataset.position));
+function track(x){
+ const r=box.getBoundingClientRect();
+ compare(100*(x-r.left)/r.width);
+}
+box.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary || e.button!==0 || pointer!==null)return;
+ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false,handle:e.target.closest('.split')!==null};
+ box.setPointerCapture(e.pointerId);
+ if(e.pointerType==='mouse' && !pointer.handle)track(e.clientX);
+});
+box.addEventListener('pointermove',e=>{
+ if(pointer?.id!==e.pointerId)return;
+ const dx=Math.abs(e.clientX-pointer.x),dy=Math.abs(e.clientY-pointer.y);
+ if(!pointer.drag && (dx<3||dx<dy))return;
+ pointer.drag=true;
+ track(e.clientX);
+});
+box.addEventListener('pointerup',e=>{
+ if(pointer?.id!==e.pointerId)return;
+ if(pointer.drag||(!pointer.handle&&Math.abs(pointer.y-e.clientY)<8))track(e.clientX);
+ pointer=null;
+});
+for(const event of ['pointercancel','lostpointercapture'])box.addEventListener(event,e=>{
+ if(pointer?.id===e.pointerId)pointer=null;
+});
+box.addEventListener('keydown',e=>{
+ const step=e.shiftKey?10:1;
+ const values={ArrowRight:position+step,ArrowUp:position+step,ArrowLeft:position-step,ArrowDown:position-step,PageUp:position+10,PageDown:position-10,Home:0,End:100};
+ if(!Object.hasOwn(values,e.key))return;
+ e.preventDefault();compare(values[e.key]);
+});
+compare(position);
+if(!reduce.matches && matchMedia('(pointer:fine)').matches){
+ const light=$('.light');
+ document.addEventListener('pointermove',e=>{light.style.setProperty('--x',e.clientX+'px');light.style.setProperty('--y',e.clientY+'px')},{passive:true});
+}
+if('IntersectionObserver' in window){
+ const seen=new IntersectionObserver(items=>items.forEach(item=>{if(item.isIntersecting){
+  item.target.classList.add('appear');seen.unobserve(item.target);
+ }}),{threshold:.12});
+ $$('.iq-entry,.iq-title,#redizajn h2,.comparison,.iq-form,.letter>*,.essay h1,.foot-top,.signature,.foot-end,.iq-field,.versions,.iq-intro p,.iq-choices').forEach(el=>seen.observe(el));
+}
+navigate(current(),true);
+document.fonts.ready.then(()=>{if(!home.hidden && current()!=='uvod' && scrollY>0 && Math.abs(document.getElementById(current()).getBoundingClientRect().top-top.offsetHeight)<70)navigate(current(),true)});
+})();

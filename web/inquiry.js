@@ -1,0 +1,152 @@
+(() => {
+  'use strict';
+  const services = document.getElementById('sluzby');
+  const contact = document.getElementById('kontakt');
+  if (!services || !contact) return;
+
+  const arrow = '<svg class="iq-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20 20 4M6 4h14v14"/></svg>';
+  const mail = 'hello@shade.sk';
+  const offers = [
+    ['Tvorba webstránok', 'Spolu vyberieme, čo má zákazník vidieť ako prvé. Pripravím texty aj dizajn, naprogramujem dohodnuté funkcie a pred spustením overím rýchlosť aj ovládanie na mobile.', 'Nový web'],
+    ['Redizajn webu', 'Ukážte mi, kde sa zákazníci zaseknú. Prerobím napríklad objednávku tak, aby ju zvládli aj z telefónu. Pri zmene adries presmerujem pôvodné odkazy.', 'Redizajn'],
+    ['Oprava chýb', 'Formulár hlási „Odoslané“, ale v schránke nič nie je? Prejdem celú cestu správy, odstránim príčinu a overím, že skúšobný dopyt naozaj dorazil.', 'Opravu chýb'],
+    ['SEO a rýchlosť webu', 'Zistím, čo zákazníci zadávajú do Googlu a či nájdu správnu službu. Upravím obsah, odkazy aj technické chyby, ktoré bránia indexovaniu alebo spomaľujú načítanie.', 'SEO'],
+    ['Správa webu', 'Aj po spustení môžete poslať nový cenník, fotky z realizácie alebo zmenu otváracích hodín. Dohodneme sa, ktoré úpravy urobíte sami a čo budem pravidelne kontrolovať ja.', 'Správu webu']
+  ];
+  const motifs = [
+    Array.from({length:5}, (_,i)=>'<path d="M3 '+(16+i*8)+' 32 '+(3+i*8)+' 61 '+(16+i*8)+' 32 '+(29+i*8)+'Z"/>').join(''),
+    Array.from({length:8}, (_,i)=>'<ellipse cx="32" cy="32" rx="29" ry="15" transform="rotate('+i*22.5+' 32 32)"/>').join(''),
+    Array.from({length:6}, (_,i)=>'<rect x="12" y="12" width="40" height="40" transform="rotate('+i*9+' 32 32)"/>').join(''),
+    Array.from({length:6}, (_,i)=>'<circle cx="'+(23+i*3)+'" cy="'+(41-i*3)+'" r="'+(19-i*1.35)+'"/>').join('')
+    ,'<path d="M5 32a27 27 0 1 1 8 19M5 13v19h19M32 13v19l12 8"/><circle cx="32" cy="32" r="22"/>'
+  ];
+  services.innerHTML = `
+    <h2 class="iq-title">S čím vám<br> <em>pomôžem<span>?</span></em></h2>
+    <div class="iq-entries">${offers.map(([title,desc], i) => `
+      <article class="iq-entry">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">${motifs[i]}</svg>
+        <div><h3>${title}</h3><p>${desc}</p></div>
+      </article>`).join('')}
+    </div>`;
+
+  contact.innerHTML = `
+    <div class="iq-layout">
+      <div class="iq-intro">
+        <h2 class="iq-title">Poďme to<br> <em>prebrať<span>.</span></em></h2>
+        <p>Napíšte mi, čo potrebujete. Ozvem sa vám s návrhom riešenia a cenovou ponukou.</p>
+        <a class="iq-link" href="mailto:${mail}">${mail} ${arrow}</a>
+      </div>
+      <div class="iq-column">
+        <form class="iq-form" novalidate>
+          <fieldset>
+            <legend>Mám záujem o</legend>
+            <div class="iq-choices">${offers.map((offer,i) => `
+              <label><input type="radio" name="service" value="${i}" ${i === 0 ? 'checked' : ''}><span>${offer[2]}</span></label>`).join('')}
+            </div>
+          </fieldset>
+          <label class="iq-field">
+            <input name="person" autocomplete="name" maxlength="80" placeholder=" " aria-describedby="iq-err-person">
+            <span>Meno (nepovinné)</span><small id="iq-err-person"></small>
+          </label>
+          <label class="iq-field">
+            <input name="email" type="email" autocomplete="email" required maxlength="180" placeholder=" " aria-describedby="iq-err-email">
+            <span>E-mail</span><small id="iq-err-email"></small>
+          </label>
+          <label class="iq-field iq-website" hidden>
+            <input name="website" type="text" inputmode="url" autocomplete="url" maxlength="300" placeholder=" " aria-describedby="iq-err-website" disabled>
+            <span>Adresa webu (nepovinné)</span><small id="iq-err-website"></small>
+          </label>
+          <label class="iq-field">
+            <textarea name="message" rows="4" required maxlength="1500" placeholder=" " aria-describedby="iq-err-message"></textarea>
+            <span>Správa</span><small id="iq-err-message"></small>
+          </label>
+          <p class="notice" id="privacy-info">Správu si najprv skontrolujete. Odošlete ju až vo svojej e-mailovej aplikácii. Vaše údaje použijem na vybavenie dopytu a prípravu ponuky. <a href="#ochrana-udajov">Zásady ochrany osobných údajov</a></p>
+          <button class="iq-primary" aria-describedby="privacy-info" type="submit">Pripraviť dopyt ${arrow}</button>
+        </form>
+        <section class="iq-review" hidden aria-labelledby="iq-review-title">
+          <h2 id="iq-review-title" tabindex="-1">Skontrolujte dopyt</h2>
+          <p>Odoslanie potvrdíte vo svojej e-mailovej aplikácii. Ak ju nepoužívate, skopírujte správu a pošlite ju na ${mail}.</p>
+          <pre></pre>
+          <div class="iq-actions">
+            <a class="iq-primary iq-compose">Otvoriť e-mail ${arrow}</a>
+            <button type="button" class="iq-link iq-copy">Skopírovať správu</button>
+            <button type="button" class="iq-link iq-edit">Upraviť dopyt</button>
+          </div>
+          <p role="status"></p>
+        </section>
+      </div>
+    </div>`;
+
+  const form = contact.querySelector('form');
+  const { person, email, website, message, service } = form.elements;
+  const review = contact.querySelector('.iq-review');
+  const status = review.querySelector('[role=status]');
+  const fields = [person, email, website, message];
+  function updateChoice() {
+    website.disabled = service.value === '0';
+    website.closest('label').hidden = website.disabled;
+    review.hidden = true;
+    form.hidden = false;
+  }
+  form.addEventListener('change', event => {
+    if (event.target.name === 'service') updateChoice();
+  });
+  updateChoice();
+  function validWebsite(value) {
+    try {
+      const url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
+      return !/\s/.test(value) && !url.username && !url.password && url.hostname.includes('.') && !url.hostname.endsWith('.');
+    } catch { return false; }
+  }
+  function validate(field) {
+    const value = field.value.trim();
+    let error = '';
+
+    if (field === email && (!field.validity.valid || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value))) error = 'Zadajte platnú e-mailovú adresu.';
+    if (field === website && !field.disabled && value && !validWebsite(value)) error = 'Zadajte adresu webu, napríklad firma.sk.';
+    if (field === message && !value) error = 'Stručne opíšte, čo potrebujete.';
+    field.setAttribute('aria-invalid', String(Boolean(error)));
+    field.closest('label').querySelector('small').textContent = error;
+    return !error;
+  }
+  fields.forEach(field => field.addEventListener('input', () => {
+    if (field.getAttribute('aria-invalid') === 'true') validate(field);
+  }));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const invalid = fields.filter(f => !validate(f));
+    if (invalid.length) return invalid[0].focus();
+    const topic = ['Nový web','Redizajn','Oprava chýb','SEO','Správa webu'][service.value];
+    const body = [
+      'Dopyt – ' + topic,
+      ...(person.value.trim() ? ['Meno: ' + person.value.trim()] : []),
+      'E-mail: ' + email.value.trim(),
+      ...(!website.disabled && website.value.trim() ? ['Web: ' + website.value.trim()] : []),
+      '', message.value.trim()
+    ].join('\r\n');
+    review.querySelector('pre').textContent = body;
+    review.querySelector('.iq-compose').href = 'mailto:' + mail + '?subject=' + encodeURIComponent('Dopyt – ' + topic) + '&body=' + encodeURIComponent(body);
+    status.textContent = '';
+    form.hidden = true;
+    review.hidden = false;
+    review.querySelector('h2').focus();
+  });
+  review.querySelector('.iq-edit').addEventListener('click', () => {
+    updateChoice();
+    person.focus();
+  });
+  review.querySelector('.iq-copy').addEventListener('click', async () => {
+    const preview = review.querySelector('pre');
+    try {
+      await navigator.clipboard.writeText(preview.textContent);
+      status.textContent = 'Správa je skopírovaná.';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(preview);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'Označený text skopírujte cez ponuku zariadenia.';
+    }
+  });
+})();
