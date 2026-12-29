@@ -20,6 +20,7 @@ function activate(id){
  }
 }
 const pages=[home,portfolio,...$$('.essay,.legal')];
+const siteTitle=document.title;
 let version=0;
 async function navigate(id,instant=false){
  const target=document.getElementById(id), page=pages.includes(target)?target:home;
@@ -35,8 +36,9 @@ async function navigate(id,instant=false){
  const dest=page!==home||id==='uvod'?0:target.getBoundingClientRect().top+scrollY-(mobile.matches?0:top.offsetHeight)-8;
  window.scrollTo({top:Math.max(0,dest),behavior:'instant'});
  activate(id);
+ document.title=page===home?siteTitle:[...page.querySelector('h1').childNodes].map(n=>n.textContent||' ').join('').trim()+' | shade.sk';
  if(page.classList.contains('legal')){
-  page.querySelector('h1').focus({preventScroll:true});
+  if(!instant)page.querySelector('h1').focus({preventScroll:true});
  }
  if(fade)main.animate([{opacity:0},{opacity:1}],{duration:380,easing:'ease-out'});
 }

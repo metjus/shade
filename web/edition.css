@@ -95,3 +95,21 @@ footer button:hover svg{transform:translateY(-4px) rotate(180deg)}
  #nav{z-index:1}
  :root{scroll-padding-top:8px}
 }
+.legal h3{color:white;margin:1.3em 0 .3em;font-size:1.08em;letter-spacing:-.025em}
+.legal ul{padding-left:1.15em;margin-block:1em}
+.legal li+li{margin-top:.55em}
+.legal li::marker{color:var(--red)}
+.legal dl{display:grid;grid-template-columns:minmax(9em,.45fr) 1fr;margin:1.8em 0;border-top:var(--rule)}
+.legal :is(dt,dd){margin:0;padding:.7em 0;border-bottom:var(--rule)}
+.legal dt{color:#cbbcc3}
+.legal mark{background:#5d1022;color:#ffd5dd;border-radius:.25em;padding:.05em .35em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.legal .sample{border:1px dashed #fff5;border-radius:14px;padding:.6em 1.4em;font-size:.92em}
+.legal .withdraw{display:inline-block;border:1px solid var(--red);border-radius:99px;padding:.6em 1.25em;text-decoration:none}
+.legal .withdraw:hover{background:#5d1022;color:white}
+.fiction{margin-top:1.2em;font-size:clamp(14px,1.1vw,18px);line-height:1.5;color:#cbbcc3}
+@media(max-width:760px){
+ .legal h1{font-size:min(11.2vw,64px);overflow-wrap:normal}
+ .legal dl{grid-template-columns:1fr}
+ .legal dt{border:0;padding-bottom:0;font-size:.88em}
+ .legal dd{padding-top:.15em}
+}
