@@ -83,8 +83,8 @@ footer svg{transform:rotate(180deg)}
 footer button:hover{color:white}
 @keyframes enter{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-#projekty:not([hidden]),.appear{animation:fade .5s ease both}
-.intro h1,.intro p,.works,.iq-entry.appear{animation:enter .72s cubic-bezier(.15,.7,.25,1) backwards}
+#projekty:not([hidden]){animation:fade .5s ease both}
+.intro h1,.intro p,.works{animation:enter .72s cubic-bezier(.15,.7,.25,1) backwards}
 .intro p{animation-delay:.11s}.works{animation-delay:.18s}
 @media(max-width:760px){
  :root{--head:76px;--space:clamp(55px,14vw,94px)}
@@ -95,7 +95,7 @@ footer button:hover{color:white}
  .burger[aria-expanded=true] i:first-child{transform:translateY(5px) rotate(45deg)}
  .burger[aria-expanded=true] i:last-child{transform:translateY(-5px) rotate(-45deg)}
  .brand,.burger{position:relative;z-index:2}
- body.open{overflow:hidden}
+ body.menu-open{overflow:hidden}
  #top.float:has(.expanded){backdrop-filter:none;-webkit-backdrop-filter:none}
  #nav{position:fixed;inset:0;background:radial-gradient(ellipse at 2% 1%,#54081c,transparent 61%),#0f090e;flex-direction:column;justify-content:center;align-items:stretch;gap:0;visibility:hidden;opacity:0;padding:var(--head) 6vw 6vw;font-size:clamp(32px,min(12vw,8dvh),70px);transition:opacity .28s,visibility .28s}
  #nav.expanded{visibility:visible;opacity:1}

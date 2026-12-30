@@ -47,15 +47,12 @@ footer button:hover svg{transform:translateY(-4px) rotate(180deg)}
 .foot-end a{color:white}
 .foot-end a:hover{color:#ff4663}
 @media(prefers-reduced-motion:no-preference){
- .letter>.appear,.foot-top.appear,.foot-end.appear,.iq-field.appear,.versions.appear,.iq-choices.appear,.iq-intro p.appear,.pj-head,.pj-links,.pj-name,.pj-tile,.pj-row{animation:enter .64s cubic-bezier(.15,.7,.25,1) backwards}
- .pj-row:nth-child(2n),.pj-tile:nth-child(2n){animation-delay:.09s}
- .iq-entry.appear svg>*{stroke-dasharray:220;animation:ink 1.8s ease backwards}
+ .pj-modes,.pj-tile{animation:enter .64s cubic-bezier(.15,.7,.25,1) backwards}
+ .pj-tile:nth-child(2n){animation-delay:.09s}
  @keyframes ink{from{stroke-dashoffset:220}}
  .iq-entry svg{transition:transform .65s ease,filter .3s,color .3s}
  .iq-entry:hover svg{transform:scale(1.09) translateY(-4px)}
  .iq-review:not([hidden]),.iq-website:not([hidden]),.pj-modal[open]{animation:enter .38s ease}
- .signature.appear{animation:shine 9s ease infinite alternate,enter .8s ease}
- .comparison.appear .split span{animation:breathe 3s ease-in-out infinite}
  @keyframes breathe{50%{box-shadow:0 0 0 8px #fa234833}}
 }
 @media(max-width:760px){

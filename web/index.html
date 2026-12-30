@@ -15,10 +15,12 @@
 <link rel="stylesheet" href="projects.css">
 <script defer src="inquiry.js"></script>
 <script defer src="projects.js"></script>
+<script defer src="motion.js"></script>
 <script defer src="main.js"></script>
 <link rel="preload" href="Display.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="edition.css">
 <link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="motion.css">
 <script defer src="helix.js"></script>
 <script defer src="home.js"></script>
 </head>
@@ -48,27 +50,46 @@
   <div class="intro">
    <h1><span>Navrhnem</span> <span>a naprogramujem</span> <span>váš web</span></h1>
    <p>Pre firmu, projekt alebo nápad, ktorý má fungovať online. Ak už web máte, opravím ho alebo mu dám nový vzhľad.</p>
-   <div class="acts"><a class="cta" href="#kontakt">Napísať mi <svg aria-hidden="true"><use href="#ne"/></svg></a><a class="plain" href="#ukazky">Pozrieť práce <svg aria-hidden="true"><use href="#down"/></svg></a></div>
+   <div class="acts"><a class="cta" href="#kontakt">Napísať mi <svg aria-hidden="true"><use href="#ne"/></svg></a><a class="plain" href="#projekty">Pozrieť projekty <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
   </div>
   <div class="sculpture" aria-hidden="true"><canvas id="helix"></canvas><img src="glass.webp" width="1254" height="1254" fetchpriority="high" alt="" draggable="false"></div>
  </div>
 </section>
-<section class="page wrap" id="ukazky">
- <div class="ph"><h2>Vybrané<br>práce</h2><a class="all" href="#projekty">Ďalšie ukážky <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
- <div class="pg">
-  <article class="pw big">
-   <div class="shot"><img src="shots/gridflow.webp" alt="Úvodná stránka webu gridflow.sk" width="1360" height="850" loading="lazy"></div>
-   <div class="cap"><div><h3>gridflow.sk</h3><p>Elektroinštalácie, fotovoltika a revízie. Zákazník si vyberie službu a rovno požiada o cenovú ponuku.</p></div><a class="open" href="https://gridflow.sk/" target="_blank" rel="noopener noreferrer" aria-label="Otvoriť web gridflow.sk v novej karte">Otvoriť web <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
-  </article>
-  <article class="pw left">
-   <div class="shot"><img src="shots/meowprint.webp" alt="Úvodná stránka webu meowprint.sk" width="1360" height="850" loading="lazy"></div>
-   <div class="cap"><div><h3>meowprint.sk</h3><p>3D tlač na mieru, od modelovania jednotlivých dielov až po sériovú výrobu.</p></div><a class="open" href="https://meowprint.sk/" target="_blank" rel="noopener noreferrer" aria-label="Otvoriť web meowprint.sk v novej karte">Otvoriť web <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
-  </article>
-  <article class="pw right">
-   <div class="shot"><img src="shots/d20.webp" alt="Úvodná stránka webu d20.sk" width="1360" height="850" loading="lazy"></div>
-   <div class="cap"><div><h3>d20.sk</h3><p>Dungeons &amp; Dragons po slovensky: návody, tvorba postáv a virtuálne kocky.</p></div><a class="open" href="https://d20.sk/" target="_blank" rel="noopener noreferrer" aria-label="Otvoriť web d20.sk v novej karte">Otvoriť web <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
-  </article>
- </div>
+<section id="problemy">
+ <h2 class="wrap">Spoznávate sa?</h2>
+ <article class="pb" data-scene="mobil"><div class="pin wrap">
+  <div class="say"><h3>Na mobile sa web rozsype</h3><p class="bad">Text je odrezaný a do tlačidla sa nedá trafiť.</p><p class="fix"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 13l6 6L21 5"/></svg>Prispôsobím ho telefónu, aby sa dal čítať aj ovládať palcom.</p></div>
+  <div class="sc" aria-hidden="true"><div class="tel"><div class="scr">
+   <b class="k-logo">Kvety Iva</b><span class="k-nav">Kytice&ensp; Svadby&ensp; Donáška&ensp; Kontakt</span><i class="k-bur"></i>
+   <strong class="k-h1">Čerstvé kytice</strong><strong class="k-h2">na každý deň</strong>
+   <span class="k-p1">Uviažeme ich ráno</span><span class="k-p2">a ešte v ten deň privezieme.</span>
+   <svg class="k-pic" viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice"><rect width="200" height="130" fill="#f3b7a0"/><g stroke="#1f4a3a" stroke-width="4" fill="none"><path d="M100 132V62M100 132C92 104 74 92 62 74M100 132c8-28 26-40 38-58M100 132C84 116 50 112 34 104M100 132c16-16 50-20 66-28"/></g><g fill="#fff6e6"><circle cx="100" cy="46" r="24"/><circle cx="34" cy="98" r="13"/></g><g fill="#d9534a"><circle cx="58" cy="62" r="20"/><circle cx="168" cy="98" r="14"/></g><circle cx="144" cy="62" r="21" fill="#f2c04e"/><g fill="#1f4a3a"><circle cx="100" cy="46" r="7"/><circle cx="58" cy="62" r="6"/><circle cx="144" cy="62" r="6"/></g></svg>
+   <span class="k-btn">Objednať kyticu</span><i class="k-bar"></i><i class="k-tap"></i>
+  </div></div></div>
+ </div></article>
+ <article class="pb" data-scene="posta"><div class="pin wrap">
+  <div class="say"><h3>Z formulára nič nechodí</h3><p class="bad">Zákazník správu odoslal, ale k vám nedorazila.</p><p class="fix"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 13l6 6L21 5"/></svg>Nájdem, kde sa stráca, opravím to a doručenie s vami vyskúšam.</p></div>
+  <div class="sc" aria-hidden="true"><svg class="wire" viewBox="0 0 400 400">
+   <path class="w-r" d="M110 150V185Q110 205 130 205H180"/><path class="w-r w-end" d="M220 205H270Q290 205 290 225V262"/><path class="w-fix" pathLength="1" d="M180 205H220"/>
+   <g class="w-spark"><path d="M200 186v-13M186 191l-8-9M214 191l8-9"/></g>
+   <path class="w-way" d="M110 150V185Q110 205 130 205H270Q290 205 290 225V285" fill="none"/>
+   <g class="w-form"><rect x="8" y="8" width="216" height="146" rx="14"/><text x="28" y="40" class="t1">Napíšte nám</text><path d="M28 74h176M28 104h176"/><text x="28" y="67">Jana</text><text x="28" y="97">Kytica na sobotu</text><rect x="28" y="116" width="92" height="25" rx="12.5" class="w-sent"/><text x="74" y="133" class="t2">Odoslané</text></g>
+   <g class="w-mail"><rect x="-24" y="-16" width="48" height="32" rx="5"/><path d="M-22-13 0 4 22-13"/></g>
+   <g class="w-box"><rect x="176" y="256" width="216" height="136" rx="14"/><text x="196" y="290" class="t1">Doručené</text><g class="w-badge"><circle cx="364" cy="284" r="13"/><text x="364" y="289" class="t2">1</text></g><path d="M196 306h176"/><text x="284" y="350" class="w-none">Žiadne správy</text><g class="w-row"><circle cx="210" cy="342" r="14"/><text x="210" y="347" class="t2">J</text><text x="234" y="338" class="t3">Jana</text><text x="234" y="357">Kytica na sobotu</text></g></g>
+  </svg></div>
+ </div></article>
+ <article class="pb" data-scene="vzhlad"><div class="pin wrap">
+  <div class="say"><h3>Web vyzerá zastarano</h3><p class="bad">Ponuka je aktuálna, ale stránka pôsobí opustene.</p><p class="fix"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 13l6 6L21 5"/></svg>Užitočný obsah nechám a dám mu nový vzhľad aj usporiadanie.</p></div>
+  <div class="sc" aria-hidden="true"><div class="flaps">
+   <div class="fl f-top"><div class="o"><b>Kvety Iva</b><span><u>Úvod</u> | <u>Kytice</u> | <u>Kontakt</u></span></div><div class="n"><b>Kvety Iva</b><span>Kytice&emsp;Kontakt</span></div></div>
+   <div class="fl f-hero"><div class="o"><strong>Vitajte na našej stránke!</strong><span>Ponúkame rezané kvety a kytice.</span><em>NOVINKA: donáška!</em></div><div class="n"><strong>Kytica ešte dnes</strong><span>Uviažeme ju a privezieme.</span><em>Objednať</em></div></div>
+   <div class="fl f-a"><div class="o"><u>Ruže</u><span>od 3 €</span></div><div class="n"><i></i><b>Ruže</b><span>od 3 €</span></div></div>
+   <div class="fl f-b"><div class="o"><u>Tulipány</u><span>od 2 €</span></div><div class="n"><i></i><b>Tulipány</b><span>od 2 €</span></div></div>
+   <div class="fl f-c"><div class="o"><u>Pivonky</u><span>od 4 €</span></div><div class="n"><i></i><b>Pivonky</b><span>od 4 €</span></div></div>
+   <div class="fl f-foot"><div class="o">Posledná aktualizácia: 2009</div><div class="n">Otvorené dnes do 18.00</div></div>
+  </div></div>
+ </div></article>
+ <div class="wrap pb-end"><p>Trápi vás niečo iné?</p><a class="cta" href="#kontakt">Napíšte mi <svg aria-hidden="true"><use href="#ne"/></svg></a><small>Kvety Iva sú vymyslený príklad.</small></div>
 </section>
 <section class="page wrap" id="sluzby"></section>
 <section id="postup">

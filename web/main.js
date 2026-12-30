@@ -2,10 +2,10 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const top=$('#top'),nav=$('#nav'),menu=$('.burger'),portfolio=$('#projekty'),home=$('#landing');
 const mobile=matchMedia('(max-width:760px)'), reduce=matchMedia('(prefers-reduced-motion:reduce)');
-const valid=[...$$('.legal').map(el=>el.id),'ukazky','postup','otazky','preco-ja','spolupraca','uvod','sluzby','redizajn','projekty','kontakt'];
+const valid=[...$$('.legal').map(el=>el.id),'problemy','postup','otazky','preco-ja','spolupraca','uvod','sluzby','redizajn','projekty','kontakt'];
 const current=()=>valid.includes(location.hash.slice(1))?location.hash.slice(1):'uvod';
 function drawer(open){
- document.body.classList.toggle('open',open);
+ document.body.classList.toggle('menu-open',open);
  nav.classList.toggle('expanded',open);
  menu.setAttribute('aria-expanded',open);
  menu.setAttribute('aria-label',open?'Zavrieť menu':'Otvoriť menu');
@@ -14,7 +14,7 @@ function drawer(open){
 menu.onclick=()=>drawer(!nav.classList.contains('expanded'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && nav.classList.contains('expanded')){drawer(false);menu.focus()}});
 function activate(id){
- if(id==='redizajn')id='sluzby';if(id==='ukazky')id='projekty';if(id==='postup')id='spolupraca';
+ if(id==='redizajn')id='sluzby';if(id==='postup')id='spolupraca';
  for(let a of $$('#nav a')){
   if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  }
@@ -56,7 +56,7 @@ addEventListener('hashchange',()=>navigate(current()));
 addEventListener('scroll',()=>{
  top.classList.toggle('float',scrollY>16);
  if(!home.hidden){
-  let selected='uvod';for(const id of ['ukazky','sluzby','postup','redizajn','otazky','kontakt'])if(document.getElementById(id).getBoundingClientRect().top<innerHeight*.41)selected=id;
+  let selected='uvod';for(const id of ['sluzby','postup','redizajn','otazky','kontakt'])if(document.getElementById(id).getBoundingClientRect().top<innerHeight*.41)selected=id;
   activate(selected);
  }
 },{passive:true});
@@ -110,7 +110,7 @@ function track(x){
  if(pointer?.drag){goal=to;follow()}else slide(to,520);
 }
 box.addEventListener('pointerdown',e=>{
- if(!e.isPrimary || e.button!==0 || pointer!==null)return;
+ if(e.pointerType==='touch' || !e.isPrimary || e.button!==0 || pointer!==null)return;
  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false,handle:e.target.closest('.split')!==null};
  box.setPointerCapture(e.pointerId);
 });
@@ -130,6 +130,32 @@ box.addEventListener('pointerup',e=>{
 for(const event of ['pointercancel','lostpointercapture'])box.addEventListener(event,e=>{
  if(pointer?.id===e.pointerId){pointer=null;box.classList.remove('dragging')}
 });
+// Dotyk: smer sa určí pri prvom pohybe. Do strany hýbe deliaca čiara a stránka stojí, zvislý pohyb patrí stránke.
+let touch=null;
+const mine=e=>[...e.changedTouches].find(t=>t.identifier===touch?.id);
+box.addEventListener('touchstart',e=>{
+ if(e.touches.length>1)return;
+ const t=e.changedTouches[0],r=box.getBoundingClientRect(),split=box.querySelector('.split span').getBoundingClientRect();
+ const near=Math.hypot(t.clientX-split.left-split.width/2,t.clientY-split.top-split.height/2)<split.width/2+26;
+ touch={id:t.identifier,x:t.clientX,y:t.clientY,grip:near?t.clientX-r.left-r.width*position/100:0,mode:near?'drag':''};
+ if(near){cancelAnimationFrame(glide);box.classList.add('dragging');if(e.cancelable)e.preventDefault()}
+},{passive:false});
+box.addEventListener('touchmove',e=>{
+ const t=mine(e);if(!t||touch.mode==='scroll')return;
+ const dx=Math.abs(t.clientX-touch.x),dy=Math.abs(t.clientY-touch.y);
+ if(!touch.mode){
+  if(e.touches.length>1||dy>dx*1.6&&dy>3){touch.mode='scroll';return}
+  if(dx<3){if(e.cancelable&&dx>=dy)e.preventDefault();return}
+  touch.mode='drag';box.classList.add('dragging');
+ }
+ if(e.cancelable)e.preventDefault();
+ pointer={drag:true};track(t.clientX-touch.grip);pointer=null;
+},{passive:false});
+for(const type of ['touchend','touchcancel'])box.addEventListener(type,e=>{
+ const t=mine(e);if(!t)return;
+ if(type==='touchend'&&!touch.mode&&Math.hypot(t.clientX-touch.x,t.clientY-touch.y)<8)track(t.clientX);
+ box.classList.remove('dragging');touch=null;
+});
 box.addEventListener('keydown',e=>{
  const step=e.shiftKey?10:1;
  const values={ArrowRight:position+step,ArrowUp:position+step,ArrowLeft:position-step,ArrowDown:position-step,PageUp:position+10,PageDown:position-10,Home:0,End:100};
@@ -137,15 +163,14 @@ box.addEventListener('keydown',e=>{
  e.preventDefault();cancelAnimationFrame(glide);compare(values[e.key]);
 });
 compare(position);
+// Pri prvom zobrazení ukážka sama prejde od starého webu k novému.
+if(document.documentElement.classList.contains('mv')){
+ const rest=position;compare(100);
+ box.addEventListener('reveal',()=>setTimeout(()=>{if(position===100&&!touch&&!pointer)slide(rest,1700)},450),{once:true});
+}
 if(!reduce.matches && matchMedia('(pointer:fine)').matches){
  const light=$('.light');
  document.addEventListener('pointermove',e=>{light.style.setProperty('--x',e.clientX+'px');light.style.setProperty('--y',e.clientY+'px')},{passive:true});
-}
-if('IntersectionObserver' in window){
- const seen=new IntersectionObserver(items=>items.forEach(item=>{if(item.isIntersecting){
-  item.target.classList.add('appear');seen.unobserve(item.target);
- }}),{threshold:.12});
- $$('.pw,#otazky h2,.ph h2,.iq-entry,.iq-title,#redizajn h2,.comparison,.iq-form,.letter>*,.essay h1,.foot-top,.signature,.foot-end,.iq-field,.versions,.iq-intro p,.iq-choices').forEach(el=>seen.observe(el));
 }
 navigate(current(),true);
 document.fonts.ready.then(()=>{if(!home.hidden && current()!=='uvod' && scrollY>0 && Math.abs(document.getElementById(current()).getBoundingClientRect().top-top.offsetHeight)<70)navigate(current(),true)});

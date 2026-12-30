@@ -1,4 +1,4 @@
-/* Úvodná stránka: práce, postup, otázky, pätička */
+/* Úvodná stránka: postup, otázky, pätička */
 :root{--pale:#f7f1f3;--ink:#17090f;--deep:#c70f35}
 .intro h1{font-size:calc(7.3 * var(--u));line-height:.98}
 .intro h1>span{display:block}
@@ -8,25 +8,8 @@
 .acts svg{width:.85em;height:.85em;transition:transform .3s}
 .cta{background:#e0143c;border-radius:99px;padding:.75em 1.5em;font-weight:650;transition:background .25s,box-shadow .25s}
 .cta:hover{background:#f01f49;box-shadow:0 0 42px #fe143968}
-.cta:hover svg{transform:translate(2px,-2px)}.plain:hover svg{transform:translateY(3px)}
-#ukazky h2,#postup h2,#otazky h2{font:700 calc(6.6 * var(--u))/.96 Display,Arial,sans-serif;letter-spacing:-.022em;text-transform:uppercase}
-#ukazky{padding-block:clamp(20px,3vw,50px) var(--space)}
-.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:1.5em;margin-bottom:clamp(28px,4vw,64px)}
-.all,.open{display:inline-flex;align-items:center;gap:.5em;min-height:44px;white-space:nowrap;border-bottom:1px solid #fff6;transition:color .25s,border-color .25s}
-.all{font-size:var(--body)}
-.all svg,.open svg{width:.8em;height:.8em;color:#ff4562;transition:transform .25s}
-.all:hover,.open:hover{color:#ff8497;border-color:currentColor}
-.all:hover svg,.open:hover svg{transform:translate(2px,-2px)}
-.pg{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(48px,6vw,104px) clamp(20px,2.4vw,40px)}
-.big{grid-column:1/-1}.left{grid-column:1/span 7}.right{grid-column:8/-1;margin-top:clamp(0px,11vw,190px)}
-.shot{overflow:hidden;border-radius:clamp(8px,1vw,16px);background:#151118;aspect-ratio:1.6}
-.big .shot{aspect-ratio:2.05}
-.shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;transition:transform 1.1s cubic-bezier(.2,.7,.2,1)}
-.pw:hover .shot img{transform:scale(1.035)}
-.cap{display:flex;justify-content:space-between;align-items:flex-start;gap:1.2em 2em;margin-top:1.3em}
-.cap h3{font-size:clamp(26px,2.5vw,42px);letter-spacing:-.05em;line-height:1.1}
-.cap p{margin-top:.5em;max-width:34em;font-size:clamp(16px,1.2vw,20px);line-height:1.5;color:#dccfd4;letter-spacing:-.012em}
-.right .cap{display:block}.right .open{margin-top:.8em}
+.cta:hover svg{transform:translate(2px,-2px)}.plain:hover svg{transform:translate(2px,-2px)}
+#postup h2,#otazky h2{font:700 calc(6.6 * var(--u))/.96 Display,Arial,sans-serif;letter-spacing:-.022em;text-transform:uppercase}
 /* služby: široké riadky */
 #sluzby{display:block}
 #sluzby .iq-title{position:static;margin-bottom:clamp(28px,4vw,64px)}
@@ -117,11 +100,7 @@
 .f-end small{font-size:14px}.f-end button{min-height:44px}
 @media(max-width:760px){
  .intro h1{font-size:min(13.4vw,92px)}
- #ukazky h2,#postup h2,#otazky h2{font-size:12.2vw}
- .ph{display:block}.all{margin-top:1em}
- .pg{display:block}.pw+.pw{margin-top:44px}.right{margin-top:0}
- .big .shot,.shot{aspect-ratio:1.42}
- .cap{display:block;margin-top:1em}.open{margin-top:.7em}
+ #postup h2,#otazky h2{font-size:12.2vw}
  #sluzby .iq-title br{display:none}
  #sluzby .iq-entry{align-items:start;padding:26px 0}
  #sluzby .iq-entry>div{display:block}#sluzby .iq-entry p{margin-top:.5em}
@@ -135,11 +114,8 @@
 }
 @media(prefers-reduced-motion:reduce){.steps li{opacity:1!important}}
 #top.float{background:#0f090ef2}
-.shot{box-shadow:inset 0 0 0 1px #fff2,0 0 0 1px #ffffff1c}
 #postup{overflow:clip}
 @media(min-width:761px){.flow{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.sheet{right:5%;top:4%}.phone{width:27%}.stage{aspect-ratio:1.18}.steps li{min-height:58vh}}
-@media(max-width:760px){.big .shot,.shot{aspect-ratio:1.6}}
-@media(max-width:760px){.big .shot,.shot{aspect-ratio:1.6}}
 /* pred a po: nový web sa odkrýva spolu s posunom */
 .after>img{transform:scale(calc(1 + .09 * var(--old,.44)));transform-origin:70% 45%}
 .vila{transform:translateY(calc(1.1em * var(--old,.44) * var(--old,.44)));opacity:calc(1.25 - var(--old,.44))}
