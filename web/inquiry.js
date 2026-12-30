@@ -8,10 +8,10 @@
   const mail = 'hello@shade.sk';
   const offers = [
     ['Tvorba webstránok', 'Spolu vyberieme, čo má zákazník vidieť ako prvé. Pripravím texty aj dizajn, naprogramujem dohodnuté funkcie a pred spustením overím rýchlosť aj ovládanie na mobile.', 'Nový web'],
-    ['Redizajn webu', 'Ukážte mi, kde sa zákazníci zaseknú. Prerobím napríklad objednávku tak, aby ju zvládli aj z telefónu. Pri zmene adries presmerujem pôvodné odkazy.', 'Redizajn'],
-    ['Oprava chýb', 'Formulár hlási „Odoslané“, ale v schránke nič nie je? Prejdem celú cestu správy, odstránim príčinu a overím, že skúšobný dopyt naozaj dorazil.', 'Opravu chýb'],
-    ['SEO a rýchlosť webu', 'Zistím, čo zákazníci zadávajú do Googlu a či nájdu správnu službu. Upravím obsah, odkazy aj technické chyby, ktoré bránia indexovaniu alebo spomaľujú načítanie.', 'SEO'],
-    ['Správa webu', 'Aj po spustení môžete poslať nový cenník, fotky z realizácie alebo zmenu otváracích hodín. Dohodneme sa, ktoré úpravy urobíte sami a čo budem pravidelne kontrolovať ja.', 'Správu webu']
+    ['Redizajn webu', 'Zistím, kde sa zákazníci na webe strácajú, a tieto miesta prerobím. Napríklad objednávku tak, aby ju zvládli aj z telefónu. Ak sa zmenia adresy stránok, staré odkazy presmerujem na nové.', 'Redizajn'],
+    ['Oprava chýb', 'Formulár hlási „Odoslané“, ale v schránke nič nie je? Nájdem príčinu, opravím ju a skúšobným dopytom overím, že správy naozaj chodia.', 'Opravu chýb'],
+    ['SEO a rýchlosť webu', 'Zistím, čo ľudia hľadajú v Googli a či pri tom nájdu vás. Upravím texty a odkazy a odstránim technické chyby, ktoré web spomaľujú alebo ho pred vyhľadávačom skrývajú.', 'SEO'],
+    ['Správa webu', 'Pošlete mi nový cenník, fotky alebo zmenu otváracích hodín a ja ich na web doplním. Dohodneme sa aj na tom, čo budem pravidelne kontrolovať.', 'Správu webu']
   ];
   const motifs = [
     Array.from({length:5}, (_,i)=>'<path d="M3 '+(16+i*8)+' 32 '+(3+i*8)+' 61 '+(16+i*8)+' 32 '+(29+i*8)+'Z"/>').join(''),
@@ -60,12 +60,14 @@
             <textarea name="message" rows="4" required maxlength="1500" placeholder=" " aria-describedby="iq-err-message"></textarea>
             <span>Správa</span><small id="iq-err-message"></small>
           </label>
-          <p class="notice" id="privacy-info">Správu si najprv skontrolujete. Odošlete ju až vo svojej e-mailovej aplikácii. Vaše údaje použijem na vybavenie dopytu a prípravu ponuky. <a href="#ochrana-udajov">Zásady ochrany osobných údajov</a></p>
-          <button class="iq-primary" aria-describedby="privacy-info" type="submit">Pripraviť dopyt ${arrow}</button>
+          <p class="notice" id="privacy-info">Vaše údaje použijem len na odpoveď a prípravu ponuky. <a href="#ochrana-udajov">Zásady ochrany osobných údajov</a></p>
+          <button class="iq-primary" aria-describedby="privacy-info" type="submit">Odoslať správu ${arrow}</button>
+          <p class="iq-trap" aria-hidden="true"><label>Toto pole nechajte prázdne <input name="kontrola" tabindex="-1" autocomplete="off"></label></p>
+          <p class="iq-state" role="status"></p>
         </form>
         <section class="iq-review" hidden aria-labelledby="iq-review-title">
-          <h2 id="iq-review-title" tabindex="-1">Skontrolujte dopyt</h2>
-          <p>Odoslanie potvrdíte vo svojej e-mailovej aplikácii. Ak ju nepoužívate, skopírujte správu a pošlite ju na ${mail}.</p>
+          <h2 id="iq-review-title" tabindex="-1">Správu sa nepodarilo odoslať</h2>
+          <p class="iq-why"></p>
           <pre></pre>
           <div class="iq-actions">
             <a class="iq-primary iq-compose">Otvoriť e-mail ${arrow}</a>
@@ -73,6 +75,11 @@
             <button type="button" class="iq-link iq-edit">Upraviť dopyt</button>
           </div>
           <p role="status"></p>
+        </section>
+        <section class="iq-done" hidden aria-labelledby="iq-done-title">
+          <h2 id="iq-done-title" tabindex="-1">Správa odišla</h2>
+          <p class="iq-reply"></p>
+          <button type="button" class="iq-link iq-again">Napísať ďalšiu správu</button>
         </section>
       </div>
     </div>`;
@@ -112,11 +119,12 @@
   fields.forEach(field => field.addEventListener('input', () => {
     if (field.getAttribute('aria-invalid') === 'true') validate(field);
   }));
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const invalid = fields.filter(f => !validate(f));
-    if (invalid.length) return invalid[0].focus();
-    const topic = ['Nový web','Redizajn','Oprava chýb','SEO','Správa webu'][service.value];
+  const state = contact.querySelector('.iq-state');
+  const done = contact.querySelector('.iq-done');
+  const button = form.querySelector('[type=submit]');
+  const generic = 'Skúste to znova alebo mi správu pošlite priamo na ' + mail + '.';
+  // Ak server správu neprijme, návštevník o napísaný text nepríde.
+  function failed(reason, topic) {
     const body = [
       'Dopyt – ' + topic,
       ...(person.value.trim() ? ['Meno: ' + person.value.trim()] : []),
@@ -124,12 +132,47 @@
       ...(!website.disabled && website.value.trim() ? ['Web: ' + website.value.trim()] : []),
       '', message.value.trim()
     ].join('\r\n');
+    review.querySelector('.iq-why').textContent = reason || generic;
     review.querySelector('pre').textContent = body;
     review.querySelector('.iq-compose').href = 'mailto:' + mail + '?subject=' + encodeURIComponent('Dopyt – ' + topic) + '&body=' + encodeURIComponent(body);
     status.textContent = '';
     form.hidden = true;
     review.hidden = false;
     review.querySelector('h2').focus();
+  }
+  function sent(address, note) {
+    done.querySelector('.iq-reply').textContent = note || 'Ďakujem. Odpoviem vám na ' + address + '.';
+    form.reset();
+    updateChoice();
+    form.hidden = true;
+    done.hidden = false;
+    done.querySelector('h2').focus();
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const invalid = fields.filter(f => !validate(f));
+    if (invalid.length) return invalid[0].focus();
+    const topic = ['Nový web','Redizajn','Oprava chýb','SEO','Správa webu'][service.value];
+    const address = email.value.trim();
+    if (window.SHADE_MOCKUP) return sent(address, 'Toto je mockup, takže sa nič neodoslalo. Na hotovom webe tu bude potvrdenie, že správa odišla.');
+    button.disabled = true;
+    state.textContent = 'Odosielam…';
+    let reason = '', ok = false;
+    try {
+      const reply = await fetch('kontakt.php', { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+      const data = await reply.json();
+      ok = reply.ok && data.ok === true;
+      reason = data.error || '';
+    } catch {}
+    button.disabled = false;
+    state.textContent = '';
+    if (ok) sent(address); else failed(reason, topic);
+  });
+  contact.querySelector('.iq-again').addEventListener('click', () => {
+    done.hidden = true;
+    form.hidden = false;
+    message.focus();
   });
   review.querySelector('.iq-edit').addEventListener('click', () => {
     updateChoice();

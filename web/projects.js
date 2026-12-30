@@ -113,7 +113,7 @@
     const p = projects[active];
     online=false;
     get('.pj-live').hidden=!p.live;
-    get('.pj-description strong').textContent = p.num + ' / ' + total + ' · ' + p.type;
+    get('.pj-description strong').textContent = p.type;
     get('#pj-modal-name').textContent = p.domain;
     get('.pj-description p').textContent = p.text;
     get('.pj-modal a').href = p.url;
