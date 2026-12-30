@@ -2,6 +2,8 @@
 // Príjem správ z kontaktného formulára. Odpovedá vždy vo formáte JSON.
 declare(strict_types=1);
 
+require __DIR__ . '/posta.php';
+
 const PRIJEMCA = 'hello@shade.sk';
 const ODOSIELATEL = 'hello@shade.sk'; // schránka musí existovať na tej istej doméne
 const LIMIT_ZA_HODINU = 5;
@@ -88,23 +90,23 @@ if (!volnyLimit($_SERVER['REMOTE_ADDR'] ?? '')) {
     odpoved(429, 'Z vašej siete prišlo za hodinu priveľa správ. Napíšte mi, prosím, priamo na ' . PRIJEMCA . '.');
 }
 
-$text = implode("\r\n", array_filter([
-    'Záujem o: ' . $tema,
-    $meno !== '' ? 'Meno: ' . $meno : null,
-    'E-mail: ' . $email,
-    $web !== '' ? 'Web: ' . $web : null,
-], fn($r) => $r !== null)) . "\r\n\r\n" . str_replace("\n", "\r\n", $sprava) . "\r\n";
+$dopyt = [
+    'tema' => $tema, 'meno' => $meno, 'email' => $email, 'web' => $web, 'sprava' => $sprava,
+    'cas' => (new DateTimeImmutable('now', new DateTimeZone('Europe/Bratislava')))->format('j. n. Y, H:i'),
+];
+$hranica = 'shade-' . bin2hex(random_bytes(12));
+$cast = fn(string $typ, string $obsah): string => "--$hranica\r\nContent-Type: $typ; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+    . chunk_split(base64_encode($obsah)) . "\r\n";
 
 $odoslane = mail(
     PRIJEMCA,
-    mb_encode_mimeheader('Dopyt z webu: ' . $tema, 'UTF-8', 'B', "\r\n"),
-    chunk_split(base64_encode($text)),
+    mb_encode_mimeheader('Dopyt z webu: ' . $tema . ($meno !== '' ? ', ' . $meno : ''), 'UTF-8', 'B', "\r\n"),
+    $cast('text/plain', dopytText($dopyt)) . $cast('text/html', dopytHtml($dopyt)) . "--$hranica--\r\n",
     [
         'From' => 'shade.sk <' . ODOSIELATEL . '>',
         'Reply-To' => $email,
         'MIME-Version' => '1.0',
-        'Content-Type' => 'text/plain; charset=UTF-8',
-        'Content-Transfer-Encoding' => 'base64',
+        'Content-Type' => 'multipart/alternative; boundary="' . $hranica . '"',
     ],
     '-f' . ODOSIELATEL
 );

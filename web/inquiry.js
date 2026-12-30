@@ -77,7 +77,7 @@
           <p role="status"></p>
         </section>
         <section class="iq-done" hidden aria-labelledby="iq-done-title">
-          <h2 id="iq-done-title" tabindex="-1">Správa odišla</h2>
+          <h2 id="iq-done-title" tabindex="-1">Správa sa úspešne odoslala</h2>
           <p class="iq-reply"></p>
           <button type="button" class="iq-link iq-again">Napísať ďalšiu správu</button>
         </section>
@@ -155,7 +155,7 @@
     if (invalid.length) return invalid[0].focus();
     const topic = ['Nový web','Redizajn','Oprava chýb','SEO','Správa webu'][service.value];
     const address = email.value.trim();
-    if (window.SHADE_MOCKUP) return sent(address, 'Toto je mockup, takže sa nič neodoslalo. Na hotovom webe tu bude potvrdenie, že správa odišla.');
+    if (window.SHADE_MOCKUP) return sent(address, 'Toto je mockup, takže sa nič neodoslalo. Na hotovom webe tu bude potvrdenie, že sa správa úspešne odoslala.');
     button.disabled = true;
     state.textContent = 'Odosielam…';
     let reason = '', ok = false;
