@@ -40,7 +40,7 @@ function pole(string $nazov, int $max, bool $riadky = false): string
 /** Vráti false, keď z jednej adresy prišlo za hodinu priveľa správ. */
 function volnyLimit(string $ip): bool
 {
-    $subor = @fopen(sys_get_temp_dir() . '/shade-kontakt-' . md5(__DIR__) . '.json', 'c+');
+    $subor = @fopen(sys_get_temp_dir() . '/shade-kontakt.json', 'c+');
     if ($subor === false || !flock($subor, LOCK_EX)) {
         return true; // radšej prijať správu, než stratiť dopyt
     }
