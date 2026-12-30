@@ -1,0 +1,79 @@
+/* Local scale follows the page width until the layout reaches 1600px. */
+:is(#kontakt,#sluzby) {
+  --iu:min(1vw,17.68px);
+  --il:rgba(255,244,249,.63);
+  --ib:clamp(16px,calc(1.63 * var(--iu)),29px);
+  --ir:var(--red,#fa2348);
+  color:#fff;
+}
+:is(#kontakt,#sluzby) [hidden]{display:none!important}
+:is(#kontakt,#sluzby) :where(button,input,textarea,fieldset,legend,h1,h2,p,a,pre){margin:0;padding:0;border:none;color:inherit;font:inherit;background:none;text-decoration:none;letter-spacing:inherit;box-sizing:border-box}
+:is(#kontakt,#sluzby) :where(button,a){cursor:pointer}
+.iq-title span{color:var(--ir)}
+.iq-arrow{width:.9em;height:.9em;flex:none;transition:transform .35s ease}
+.iq-link,.iq-primary{display:inline-flex;align-items:center;justify-content:center;gap:.37em}
+:is(#kontakt,#sluzby) .iq-primary{font-size:clamp(16px,calc(1.52 * var(--iu)),27px);font-weight:650;line-height:1.1;letter-spacing:-.035em;color:#fff;background:var(--ir);border-radius:100px;padding:.79em 1.53em;transition:background .25s,box-shadow .25s}
+:is(#kontakt,#sluzby) .iq-primary:hover{background:#ff3256;box-shadow:0 6px 32px #fb224835}
+:is(#kontakt,#sluzby) .iq-link{width:fit-content;border-bottom:1px solid currentColor;font-weight:500;line-height:1.28;letter-spacing:-.03em;transition:color .25s}
+.iq-link:hover .iq-arrow,.iq-primary:hover .iq-arrow{transform:translate(12%,-12%)}
+.iq-actions{display:flex;flex-wrap:wrap;align-items:center;gap:1em 1.5em}
+#kontakt .iq-link:hover{color:#ff5671}
+#sluzby{display:grid;grid-template-columns:45% 55%;align-items:start}
+.iq-entry{display:grid;grid-template-columns:10% 1fr;gap:6%;padding:calc(2.35 * var(--iu)) 0;border-bottom:var(--rule)}
+.iq-entry:first-child{padding-top:0}
+.iq-entry:last-child{padding-bottom:0;border-bottom:0}
+.iq-entry svg{width:100%;margin-top:.25em;color:#ff3a59;transition:color .3s,filter .3s}
+.iq-entry:hover svg{color:#ff637d;filter:drop-shadow(0 0 10px #fe0f4970)}
+.iq-entry h3{font-size:clamp(28px,2.7vw,46px);letter-spacing:-.055em;line-height:1.15}
+#sluzby .iq-entry p,#kontakt .iq-intro p{font-size:var(--body);line-height:1.52;color:#dccfd4;letter-spacing:-.016em;text-wrap:pretty}
+#sluzby .iq-entry p{margin-top:.6em;max-width:38em}
+.iq-layout{display:grid;grid-template-columns:45% 55%;position:relative}
+.iq-intro{min-width:0}
+#kontakt .iq-intro p{margin-top:1.65em;max-width:min(23em,84%)}
+#kontakt .iq-intro .iq-link{margin-top:1.2em;font-size:clamp(21px,1.9vw,32px)}
+.iq-column{position:relative;min-width:0}
+#kontakt .iq-form fieldset{min-width:0;margin-bottom:calc(.85 * var(--iu))}
+#kontakt .iq-form legend,#kontakt .iq-review h2{font-weight:650;font-size:clamp(21px,calc(1.87 * var(--iu)),33px);letter-spacing:-.025em}
+.iq-choices{display:flex;align-items:center;gap:.65em;flex-wrap:wrap;margin-top:calc(1.5 * var(--iu));font-size:clamp(14px,calc(1.16 * var(--iu)),24px)}
+.iq-choices label{cursor:pointer;position:relative}
+.iq-choices input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.iq-choices span{display:block;letter-spacing:-.03em;font-weight:450;border:1px solid #fff6;border-radius:100px;padding:.68em 1.23em;line-height:1.1;transition:background .24s,border-color .24s}
+.iq-choices label:hover span{background:#fff1}
+.iq-choices input:checked+span{border-color:var(--ir);box-shadow:0 0 0 1px var(--ir);background:linear-gradient(120deg,#a4062a9c,#80001c70)}
+.iq-choices input:focus-visible+span{outline:2px solid white;outline-offset:4px}
+.iq-field{position:relative;display:block;font-size:clamp(16px,calc(1.39 * var(--iu)),25px);letter-spacing:-.015em;line-height:1.32;padding-top:1.86em}
+#kontakt .iq-field :is(input,textarea){display:block;width:100%;border-radius:0;border-bottom:1px solid #fff6;outline:0;line-height:1.32;padding:0 0 .65em;transition:border-color .2s;caret-color:var(--ir);color-scheme:dark}
+#kontakt .iq-field textarea{min-height:6em;resize:vertical}
+.iq-field span{position:absolute;left:0;top:1.86em;transform-origin:left center;pointer-events:none;transition:transform .2s,color .2s;color:#e9e3e7}
+.iq-field :is(:focus,:not(:placeholder-shown))+span{transform:translateY(-105%) scale(.75);color:#e2ced4}
+#kontakt .iq-field :is(:focus,[aria-invalid=true]){border-color:var(--ir)}
+.iq-field small{display:block;font-size:max(13px,.72em);color:#ff899d}
+.iq-field small:not(:empty){margin-top:.38em}
+#kontakt .iq-form .iq-primary{margin-top:1.8em;font-size:clamp(17px,calc(1.61 * var(--iu)),29px)}
+.iq-review{font-size:clamp(16px,calc(1.27 * var(--iu)),22px);line-height:1.46}
+#kontakt .iq-review p{margin:1em 0;color:#e4d7de}
+#kontakt .iq-review pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;user-select:text;padding:1.3em 0;border-block:1px solid var(--il);margin-bottom:1.3em}
+#kontakt .iq-review .iq-primary{font-size:1em}
+@media(max-width:980px){
+  .iq-choices{justify-content:flex-start;gap:.65em}
+  .iq-choices span{padding:.68em .94em}
+}
+@media(max-width:760px){
+  #sluzby,.iq-layout{display:block}
+  #sluzby .iq-title br{display:none}
+  #sluzby .iq-title{font-size:9.5vw}
+  .iq-entries{margin-top:2.5rem}
+  .iq-entry{padding:1.5rem 0;grid-template-columns:13% 1fr}
+  .iq-entry h3{font-size:clamp(26px,6.6vw,41px)}
+  #kontakt .iq-intro p{max-width:30em;font-size:clamp(16px,4.2vw,20px)}
+  .iq-column{padding-top:2.5rem}
+  .iq-choices{margin-top:1.1em}
+  #kontakt .iq-field textarea{min-height:5.7em}
+}
+@media(max-width:470px){
+  .iq-choices{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:15px}
+  .iq-choices span{padding:.78em .32em}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(#sluzby,#kontakt) *{transition:none!important}
+}
