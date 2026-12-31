@@ -133,7 +133,7 @@
     let intent;
     row.onpointerleave = () => clearTimeout(intent);
     row.onpointerenter = event => {
-      if (event.pointerType === 'mouse' && active !== i && !modal.open) intent=setTimeout(()=>{if(!modal.open)select(i)},155);
+      if (event.pointerType === 'mouse' && active !== i && !modal.open) intent=setTimeout(()=>{if(!modal.open)select(i)},220);
     };
     row.onclick = () => {clearTimeout(intent);select(i); detail()};
     row.onkeydown = event => {
@@ -178,14 +178,15 @@
   let device='desktop', online=false;
   const fits = new ResizeObserver(items=>items.forEach(({target})=>size(target)));
   function size(box){
-    const frame=box.firstElementChild;
-    if(!frame || !box.clientWidth || !box.clientHeight)return;
+    if(!box.clientWidth || !box.clientHeight)return;
     const narrow=box.dataset.device==='phone';
     const width=narrow?390:1360;
     const factor=box.clientWidth/width;
-    frame.style.width=width+'px';
-    frame.style.height=Math.ceil(box.clientHeight/factor)+'px';
-    frame.style.transform='scale('+factor+')';
+    for(const frame of box.children){
+      frame.style.width=width+'px';
+      frame.style.height=Math.ceil(box.clientHeight/factor)+'px';
+      frame.style.transform='scale('+factor+')';
+    }
   }
   function show(box,path,mode,name,live=false){
     box.dataset.device=mode;
@@ -197,8 +198,25 @@
     if(box!==large){frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');frame.setAttribute('scrolling','no')}
     frame.src=path;
     box.dataset.path=path;
+    const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(box===small && box.childElementCount && !calm){
+      // Nová ukážka sa pomaly prelne cez starú, až keď je načítaná.
+      for(const f of [...box.children])if(f.dataset.wait)f.remove();
+      frame.dataset.wait='1';frame.style.opacity='0';
+      box.append(frame);size(box);
+      const enter=()=>{
+        if(!frame.dataset.wait||!frame.isConnected)return;
+        delete frame.dataset.wait;
+        frame.animate([{opacity:0},{opacity:1}],{duration:850,easing:'cubic-bezier(.45,0,.25,1)'}).finished.then(()=>{
+          frame.style.opacity='';
+          while(frame.previousSibling)frame.previousSibling.remove();
+        }).catch(()=>{});
+      };
+      frame.onload=enter;setTimeout(enter,1400);
+      return;
+    }
     box.replaceChildren(frame);fits.observe(box);size(box);
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)box.animate([{opacity:.42},{opacity:1}],{duration:280});
+    if(!calm)box.animate([{opacity:.42},{opacity:1}],{duration:280});
   }
   function renderSmall(){
     const p=projects[active];
