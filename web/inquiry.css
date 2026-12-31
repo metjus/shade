@@ -77,3 +77,13 @@
 @media(prefers-reduced-motion:reduce){
   :is(#sluzby,#kontakt) *{transition:none!important}
 }
+.iq-agree{display:grid;grid-template-columns:auto 1fr;gap:.2em .7em;align-items:start;margin-top:1.1em;font-size:clamp(15px,1.1vw,18px);line-height:1.5;color:#e9e3e7}
+#kontakt .iq-agree input{appearance:none;width:1.5em;height:1.5em;margin:0;border:1px solid #fff9;border-radius:.3em;background:none;cursor:pointer;display:grid;place-content:center;transition:background .2s,border-color .2s}
+#kontakt .iq-agree input:before{content:"";width:.42em;height:.8em;margin-top:-.15em;border:solid #fff;border-width:0 .15em .15em 0;transform:rotate(45deg) scale(0);transition:transform .2s}
+#kontakt .iq-agree input:checked{background:var(--ir);border-color:var(--ir)}
+#kontakt .iq-agree input:checked:before{transform:rotate(45deg) scale(1)}
+#kontakt .iq-agree input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#kontakt .iq-agree input[aria-invalid=true]{border-color:#ff5976;box-shadow:0 0 0 1px #ff5976}
+.iq-agree label{cursor:pointer}
+.iq-agree a{color:#fff;text-decoration:underline;text-decoration-color:#ff5976;text-underline-offset:.2em}
+.iq-agree small{grid-column:2;font-size:max(13px,.85em);color:#ff899d}

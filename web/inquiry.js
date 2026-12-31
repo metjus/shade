@@ -60,7 +60,12 @@
             <textarea name="message" rows="4" required maxlength="1500" placeholder=" " aria-describedby="iq-err-message"></textarea>
             <span>Správa</span><small id="iq-err-message"></small>
           </label>
-          <p class="notice" id="privacy-info">Vaše údaje použijem len na odpoveď a prípravu ponuky. <a href="/ochrana-udajov/" target="_blank">Zásady ochrany osobných údajov</a></p>
+          <p class="notice" id="privacy-info">Vaše údaje použijem len na odpoveď a prípravu ponuky.</p>
+          <div class="iq-agree">
+            <input type="checkbox" id="iq-agree" name="zasady" value="1" required aria-describedby="iq-err-agree">
+            <label for="iq-agree">Prečítal(a) som si <a href="/ochrana-udajov/" target="_blank">informácie o ochrane osobných údajov</a>.</label>
+            <small id="iq-err-agree"></small>
+          </div>
           <button class="iq-primary" aria-describedby="privacy-info" type="submit">Odoslať správu ${arrow}</button>
           <p class="iq-trap" aria-hidden="true"><label>Toto pole nechajte prázdne <input name="kontrola" tabindex="-1" autocomplete="off"></label></p>
           <p class="iq-state" role="status"></p>
@@ -85,10 +90,10 @@
     </div>`;
 
   const form = contact.querySelector('form');
-  const { person, email, website, message, service } = form.elements;
+  const { person, email, website, message, service, zasady } = form.elements;
   const review = contact.querySelector('.iq-review');
   const status = review.querySelector('[role=status]');
-  const fields = [person, email, website, message];
+  const fields = [person, email, website, message, zasady];
   function updateChoice() {
     website.disabled = service.value === '0';
     website.closest('label').hidden = website.disabled;
@@ -112,8 +117,9 @@
     if (field === email && (!field.validity.valid || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value))) error = 'Zadajte platnú e-mailovú adresu.';
     if (field === website && !field.disabled && value && !validWebsite(value)) error = 'Zadajte adresu webu, napríklad firma.sk.';
     if (field === message && !value) error = 'Stručne opíšte, čo potrebujete.';
+    if (field === zasady && !field.checked) error = 'Pred odoslaním potvrďte, že ste si informácie prečítali.';
     field.setAttribute('aria-invalid', String(Boolean(error)));
-    field.closest('label').querySelector('small').textContent = error;
+    field.closest('.iq-field,.iq-agree').querySelector('small').textContent = error;
     return !error;
   }
   fields.forEach(field => field.addEventListener('input', () => {

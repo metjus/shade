@@ -18,7 +18,7 @@ header('X-Content-Type-Options: nosniff');
 function odpoved(int $kod, string $chyba = '', string $dovod = ''): never
 {
     http_response_code($kod);
-    echo json_encode($chyba === '' ? ['ok' => true] : ['ok' => false, 'error' => $chyba] + ($dovod === '' ? [] : ['kod' => $dovod]), JSON_UNESCAPED_UNICODE);
+    echo json_encode(($chyba === '' ? ['ok' => true] : ['ok' => false, 'error' => $chyba]) + ($dovod === '' ? [] : ['kod' => $dovod]), JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -122,4 +122,4 @@ if ($chyba !== '') {
     error_log('Formulár shade.sk: správa sa neodoslala (' . $chyba . ')');
     odpoved(502, 'Server správu neprijal. Skúste to znova alebo mi ju pošlite priamo na ' . PRIJEMCA . '.', $chyba);
 }
-odpoved(200);
+odpoved(200, '', $heslo !== '' ? 'smtp' : 'mail'); // kód prezradí, ktorou cestou správa odišla
