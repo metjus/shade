@@ -3,6 +3,7 @@ ErrorDocument 404 /404.html
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
+RewriteRule ^heslo\.php$ - [F,L]
 RewriteCond %{HTTP_HOST} ^www\.shade\.sk$ [NC]
 RewriteRule ^ https://shade.sk%{REQUEST_URI} [R=301,L]
 </IfModule>

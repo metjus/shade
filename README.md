@@ -20,4 +20,4 @@ SMTP_USER=hello@shade.sk
 SMTP_PASSWORD=heslo schránky
 ```
 
-Heslo nikdy nedávajte do repozitára. Predvolený server je `smtp.hostcreators.sk`, port 465, zmeniť sa dá cez `SMTP_HOST` a `SMTP_PORT`.
+Pri ručnom nahrávaní stačí namiesto `.env` nahrať k ostatným súborom `heslo.php`, ktorý vráti heslo ako text. Heslo nikdy nedávajte do repozitára. Predvolený server je `smtp.hostcreators.sk`, port 465, zmeniť sa dá cez `SMTP_HOST` a `SMTP_PORT`.
