@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/posta.php';
+require __DIR__ . '/smtp.php';
 
 const PRIJEMCA = 'hello@shade.sk';
 const ODOSIELATEL = 'hello@shade.sk'; // schránka musí existovať na tej istej doméne
@@ -14,10 +15,10 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
-function odpoved(int $kod, string $chyba = ''): never
+function odpoved(int $kod, string $chyba = '', string $dovod = ''): never
 {
     http_response_code($kod);
-    echo json_encode($chyba === '' ? ['ok' => true] : ['ok' => false, 'error' => $chyba], JSON_UNESCAPED_UNICODE);
+    echo json_encode($chyba === '' ? ['ok' => true] : ['ok' => false, 'error' => $chyba] + ($dovod === '' ? [] : ['kod' => $dovod]), JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -98,16 +99,27 @@ $hranica = 'shade-' . bin2hex(random_bytes(12));
 $cast = fn(string $typ, string $obsah): string => "--$hranica\r\nContent-Type: $typ; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
     . chunk_split(base64_encode($obsah)) . "\r\n";
 
-$odoslane = mail(
-    PRIJEMCA,
-    mb_encode_mimeheader('Dopyt z webu: ' . $tema . ($meno !== '' ? ', ' . $meno : ''), 'UTF-8', 'B', "\r\n"),
-    $cast('text/plain', dopytText($dopyt)) . $cast('text/html', dopytHtml($dopyt)) . "--$hranica--\r\n",
-    [
-        'From' => 'shade.sk <' . ODOSIELATEL . '>',
-        'Reply-To' => $email,
-        'MIME-Version' => '1.0',
-        'Content-Type' => 'multipart/alternative; boundary="' . $hranica . '"',
-    ],
-    '-f' . ODOSIELATEL
-);
-$odoslane ? odpoved(200) : odpoved(502, 'Server správu neprijal. Skúste to znova alebo mi ju pošlite priamo na ' . PRIJEMCA . '.');
+$predmet = mb_encode_mimeheader('Dopyt z webu: ' . $tema . ($meno !== '' ? ', ' . $meno : ''), 'UTF-8', 'B', "\r\n");
+$telo = $cast('text/plain', dopytText($dopyt)) . $cast('text/html', dopytHtml($dopyt)) . "--$hranica--\r\n";
+$heslo = nastavenie('SMTP_PASSWORD');
+$ucet = nastavenie('SMTP_USER', ODOSIELATEL);
+$hlavicky = [
+    'From' => 'shade.sk <' . ($heslo === '' ? ODOSIELATEL : $ucet) . '>',
+    'Reply-To' => $email,
+    'MIME-Version' => '1.0',
+    'Content-Type' => 'multipart/alternative; boundary="' . $hranica . '"',
+];
+
+if ($heslo !== '') {
+    $cela = $hlavicky + ['To' => PRIJEMCA, 'Subject' => $predmet, 'Date' => date(DATE_RFC2822), 'Message-ID' => '<' . bin2hex(random_bytes(12)) . '@shade.sk>'];
+    $riadky = array_map(fn(string $k, string $v): string => "$k: $v", array_keys($cela), $cela);
+    $chyba = posliSmtp($ucet, $heslo, PRIJEMCA, implode("\r\n", $riadky) . "\r\n\r\n" . $telo);
+} else {
+    // Bez hesla skúsime funkciu servera. Niektoré hostingy odmietnu parameter -f, preto druhý pokus bez neho.
+    $chyba = @mail(PRIJEMCA, $predmet, $telo, $hlavicky, '-f' . ODOSIELATEL) || @mail(PRIJEMCA, $predmet, $telo, $hlavicky) ? '' : 'mail';
+}
+if ($chyba !== '') {
+    error_log('Formulár shade.sk: správa sa neodoslala (' . $chyba . ')');
+    odpoved(502, 'Server správu neprijal. Skúste to znova alebo mi ju pošlite priamo na ' . PRIJEMCA . '.', $chyba);
+}
+odpoved(200);
