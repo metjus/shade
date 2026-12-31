@@ -3,8 +3,10 @@
   if (!canvas) return;
   const gl = canvas.getContext('webgl', { antialias:true, alpha:true, powerPreference:'low-power' });
   if (!gl) {const s=document.createElement("script");s.src="orbit.js";document.head.append(s);return;}
+  // Prstenec má priehľadnosť priamo v pixeloch. Prelínanie cez CSS by mu počas načítania menilo farbu.
+  canvas.parentNode.classList.add('gl');
   // Statický obrázok sa načíta, len keď sa 3D model nedá vykresliť. Inak by pred animáciou preblikol.
-  const still = () => {const i=new Image();i.alt='';i.src='glass.webp';canvas.after(i);};
+  const still = () => {canvas.parentNode.classList.remove('gl');const i=new Image();i.alt='';i.src='glass.webp';canvas.after(i);};
   const vertex = /*glsl*/`
     attribute vec3 a,n,uv;
     uniform vec3 rot;
@@ -60,7 +62,8 @@
       c+=vec3(.63,.30,.31)*band(fd-.81,.005,.056)*(.15+.62*soft+.53*gloss)*smoothstep(.0,.59,rim+red);
       c+=ruby*.27*band(fd-.18,.02,.46)*smoothstep(.1,.77,red)*smoothstep(.0,.44,rim)*(.3+dark);
       c+=vec3(.1,.045,.055)*band(fd-.98,.009,.021);
-      gl_FragColor=vec4(c,1.);
+      c=clamp(c,0.,1.);
+      gl_FragColor=vec4(c,max(c.r,max(c.g,c.b)));
     }
   `;
   function mesh(){
@@ -139,6 +142,7 @@
     gl.clearColor(0,0,0,0);
     live=true;
     resize();
+    if(frame){cancelAnimationFrame(frame);draw(performance.now())}
   }
   function wake(){
     if(!frame && live && inView && !document.hidden && canvas.clientWidth && canvas.clientHeight)
