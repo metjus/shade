@@ -1,6 +1,6 @@
 // Z jedného zdroja (web.html) zostaví samostatné stránky do priečinka web/. Spustenie: node zdroj/zostavit.js
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
 const WEB = path.join(__dirname, '..', 'web'), ADRESA = 'https://shade.sk';
 const src = fs.readFileSync(path.join(__dirname, 'web.html'), 'utf8');
 const esc = s => s.replace(/&(?!\w+;)/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -66,8 +66,11 @@ function stranka(id, obsah, titulok, popis, skripty) {
   if (id) h = h.replace(/<link rel="preload" href="glass\.webp"[^>]*>\n/, '');
   let html = h + '<main>\n' + obsah + '\n' + pata;
   html = html.replace(/href="#([\w-]+)"/g, (z, k) => STRANKY[k] ? `href="/${k}/"` + (k === id ? ' aria-current="page"' : '') : /^(ne|down)$/.test(k) || !id ? z : `href="/${k === 'uvod' ? '' : '#' + k}"`);
-  return html.replace(/(src|href)="(?!https?:|[/#]|mailto:|tel:|data:)([^"]+)"/g, '$1="/$2"');
+  html = html.replace(/(src|href)="(?!https?:|[/#]|mailto:|tel:|data:)([^"]+)"/g, '$1="/$2"');
+  return html.replace(/(src|href)="\/([\w-]+\.(?:css|js))"/g, (z, a, subor) => `${a}="/${subor}?v=${verzia(subor)}"`);
 }
+// Hosting necháva štýly a skripty v prehliadači 8 dní. Po každej zmene preto dostanú novú adresu, aby sa starý skript nestretol s novou stránkou.
+function verzia(subor) { return crypto.createHash('sha256').update(fs.readFileSync(path.join(WEB, subor))).digest('hex').slice(0, 10); }
 const zapis = (kam, text) => { const f = path.join(WEB, kam); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
 
 zapis('index.html', stranka('', uvod
