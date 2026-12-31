@@ -20,7 +20,7 @@
     Array.from({length:6}, (_,i)=>'<circle cx="'+(23+i*3)+'" cy="'+(41-i*3)+'" r="'+(19-i*1.35)+'"/>').join('')
     ,'<path d="M5 32a27 27 0 1 1 8 19M5 13v19h19M32 13v19l12 8"/><circle cx="32" cy="32" r="22"/>'
   ];
-  services.innerHTML = `
+  if (!services.childElementCount) services.innerHTML = `
     <h2 class="iq-title">S čím vám<br> <em>pomôžem<span>?</span></em></h2>
     <div class="iq-entries">${offers.map(([title,desc], i) => `
       <article class="iq-entry">
@@ -60,7 +60,7 @@
             <textarea name="message" rows="4" required maxlength="1500" placeholder=" " aria-describedby="iq-err-message"></textarea>
             <span>Správa</span><small id="iq-err-message"></small>
           </label>
-          <p class="notice" id="privacy-info">Vaše údaje použijem len na odpoveď a prípravu ponuky. <a href="#ochrana-udajov">Zásady ochrany osobných údajov</a></p>
+          <p class="notice" id="privacy-info">Vaše údaje použijem len na odpoveď a prípravu ponuky. <a href="/ochrana-udajov/" target="_blank">Zásady ochrany osobných údajov</a></p>
           <button class="iq-primary" aria-describedby="privacy-info" type="submit">Odoslať správu ${arrow}</button>
           <p class="iq-trap" aria-hidden="true"><label>Toto pole nechajte prázdne <input name="kontrola" tabindex="-1" autocomplete="off"></label></p>
           <p class="iq-state" role="status"></p>
@@ -160,7 +160,7 @@
     state.textContent = 'Odosielam…';
     let reason = '', ok = false;
     try {
-      const reply = await fetch('kontakt.php', { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+      const reply = await fetch('/kontakt.php', { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
       const data = await reply.json();
       ok = reply.ok && data.ok === true;
       reason = data.error || '';

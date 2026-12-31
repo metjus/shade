@@ -64,7 +64,6 @@
 .pb-end{display:flex;align-items:center;flex-wrap:wrap;gap:1em 1.6em;font-size:clamp(20px,2vw,34px);letter-spacing:-.04em;padding-top:clamp(20px,4vw,60px)}
 .pb-end .cta{font-size:clamp(17px,1.4vw,23px);display:inline-flex;align-items:center;gap:.6em;min-height:48px}
 .pb-end svg{width:.85em;height:.85em}
-.pb-end small{margin-left:auto;font-size:14px;letter-spacing:-.01em;color:#cbbcc3}
 /* pripnutie scén a odkrývanie, len keď beží motion.js */
 .mv .pb{height:185vh;height:185svh}
 .mv .pin{position:sticky;top:var(--head);height:calc(100vh - var(--head));height:calc(100svh - var(--head))}
@@ -93,9 +92,16 @@ x-l,x-l>x-i{display:block}x-l+br{display:none}
  .mv .pin{top:0;height:100vh;height:100svh}
  .mv .sc{height:auto;flex:0 1 110vw;min-height:0}
  .mv .hero .sculpture{transform:translate3d(0,calc(var(--h,0) * 10%),0) scale(calc(1 + .16 * var(--h,0)))}
- .pb-end small{margin-left:0;width:100%}
 }
 /* ťahanie na dotyk: rukoväť má väčšiu plochu, ktorá stránku neposúva */
 .split span{touch-action:none}
 .split span:before{content:"";position:absolute;inset:-26px;border-radius:50%}
 main{overflow-x:clip}
+@view-transition{navigation:auto}
+.pj-static{padding-block:6vw}.pj-static h2{margin-top:1.4em;font-size:1.4em}.pj-static p{line-height:1.5}
+.sculpture noscript img{width:100%;height:100%}
+/* zoznam projektov: pokojné prepnutie zvýraznenia */
+#projekty .pj-row{transition:color .6s ease,opacity .8s var(--d,0s),transform 1.05s var(--d,0s) cubic-bezier(.16,.8,.24,1)}
+#projekty .pj-row strong{transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+#projekty .pj-row svg{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+#projekty .pj-row[aria-pressed=true] strong{translate:.3em 0}

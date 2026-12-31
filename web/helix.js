@@ -3,6 +3,8 @@
   if (!canvas) return;
   const gl = canvas.getContext('webgl', { antialias:true, alpha:true, powerPreference:'low-power' });
   if (!gl) {const s=document.createElement("script");s.src="orbit.js";document.head.append(s);return;}
+  // Statický obrázok sa načíta, len keď sa 3D model nedá vykresliť. Inak by pred animáciou preblikol.
+  const still = () => {const i=new Image();i.alt='';i.src='glass.webp';canvas.after(i);};
   const vertex = /*glsl*/`
     attribute vec3 a,n,uv;
     uniform vec3 rot;
@@ -120,7 +122,7 @@
     attach(gl.VERTEX_SHADER,vertex);
     attach(gl.FRAGMENT_SHADER,fragment);
     gl.linkProgram(program);
-    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) return;
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) {if(!gl.isContextLost())still();return;}
     gl.useProgram(program);
     rotation=gl.getUniformLocation(program,'rot');
     scale=gl.getUniformLocation(program,'scale');
@@ -177,7 +179,7 @@
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES,0,count);
     if(!canvas.classList.contains('ready')){
-      if(gl.getError()!==gl.NO_ERROR){ live=false;return }
+      if(gl.getError()!==gl.NO_ERROR){ live=false;still();return }
       canvas.classList.add('ready');
     }
     if(!paused || Math.abs(speed)>.001 || Math.abs(pitch-targetPitch)+Math.abs(yaw-targetYaw)>.0005) wake();

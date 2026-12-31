@@ -16,7 +16,6 @@
 .sculpture>*{display:block;position:absolute;inset:0;width:100%;height:100%;transition:opacity .55s}
 #helix{opacity:0}
 #helix.ready{opacity:1}
-#helix.ready+img{opacity:0}
 #nav{gap:clamp(21px,3vw,54px)}
 #nav a{white-space:nowrap;transition:color .25s}
 #nav a:hover,footer a:hover,.next:hover{color:#ff4663}
@@ -103,7 +102,6 @@ footer button:hover svg{transform:translateY(-4px) rotate(180deg)}
 .legal .sample{border:1px dashed #fff5;border-radius:14px;padding:.6em 1.4em;font-size:.92em}
 .legal .withdraw{display:inline-block;border:1px solid var(--red);border-radius:99px;padding:.6em 1.25em;text-decoration:none}
 .legal .withdraw:hover{background:#5d1022;color:white}
-.fiction{margin-top:1.2em;font-size:clamp(14px,1.1vw,18px);line-height:1.5;color:#cbbcc3}
 @media(max-width:760px){
  .legal h1{font-size:min(11.2vw,64px);overflow-wrap:normal}
  .legal dl{grid-template-columns:1fr}
