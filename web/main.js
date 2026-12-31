@@ -1,9 +1,11 @@
 (()=>{
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const top=$('#top'),nav=$('#nav'),menu=$('.burger'),portfolio=$('#projekty'),home=$('#landing');
+const top=$('#top'),nav=$('#nav'),menu=$('.burger'),home=$('#landing');
 const mobile=matchMedia('(max-width:760px)'), reduce=matchMedia('(prefers-reduced-motion:reduce)');
-const valid=[...$$('.legal').map(el=>el.id),'problemy','postup','otazky','preco-ja','spolupraca','uvod','sluzby','redizajn','projekty','kontakt'];
-const current=()=>valid.includes(location.hash.slice(1))?location.hash.slice(1):'uvod';
+const parts=['uvod','problemy','sluzby','postup','redizajn','otazky','kontakt'];
+const current=()=>parts.includes(location.hash.slice(1))?location.hash.slice(1):'uvod';
+// Staré odkazy s mriežkou (shade.sk/#projekty) vedú na samostatné stránky.
+if(home&&document.querySelector('.f2 a[href="/'+CSS.escape(location.hash.slice(1))+'/"]'))return location.replace('/'+location.hash.slice(1)+'/');
 function drawer(open){
  document.body.classList.toggle('menu-open',open);
  nav.classList.toggle('expanded',open);
@@ -14,54 +16,46 @@ function drawer(open){
 menu.onclick=()=>drawer(!nav.classList.contains('expanded'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && nav.classList.contains('expanded')){drawer(false);menu.focus()}});
 function activate(id){
- if(id==='redizajn')id='sluzby';if(id==='postup')id='spolupraca';
+ if(id==='redizajn')id='sluzby';
  for(let a of $$('#nav a')){
-  if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  if(a.getAttribute('href')==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  }
 }
-const pages=[home,portfolio,...$$('.essay,.legal')];
-const siteTitle=document.title;
 let version=0;
 async function navigate(id,instant=false){
- const target=document.getElementById(id), page=pages.includes(target)?target:home;
- const changed=page.hidden, token=++version;
+ const target=document.getElementById(id), token=++version, main=$('main');
  drawer(false);
- const main=$('main');
  const fade=!instant&&!reduce.matches;
  if(fade){
    await main.animate([{opacity:1},{opacity:0}],{duration:165,easing:'ease-in'}).finished;
    if(token!==version)return;
  }
- pages.forEach(el=>el.hidden=el!==page);
- const dest=page!==home||id==='uvod'?0:target.getBoundingClientRect().top+scrollY-(mobile.matches?0:top.offsetHeight)-8;
+ const dest=id==='uvod'?0:target.getBoundingClientRect().top+scrollY-(mobile.matches?0:top.offsetHeight)-8;
  window.scrollTo({top:Math.max(0,dest),behavior:'instant'});
  activate(id);
- document.title=page===home?siteTitle:[...page.querySelector('h1').childNodes].map(n=>n.textContent||' ').join('').trim()+' | shade.sk';
- if(page.classList.contains('legal')){
-  if(!instant)page.querySelector('h1').focus({preventScroll:true});
- }
  if(fade)main.animate([{opacity:0},{opacity:1}],{duration:380,easing:'ease-out'});
 }
-history.scrollRestoration='manual';
-document.addEventListener('click',e=>{
- const a=e.target.closest('a[href^="#"]');
- if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
- const id=a.hash.slice(1);
- if(!valid.includes(id))return;
- e.preventDefault();
- if(location.hash!==a.hash)history.pushState(null,'',a.hash);
- navigate(id);
-});
-addEventListener('hashchange',()=>navigate(current()));
+if(home){
+ document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="#"]');
+  if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+  const id=a.hash.slice(1);
+  if(!parts.includes(id))return;
+  e.preventDefault();
+  if(location.hash!==a.hash)history.pushState(null,'',id==='uvod'?location.pathname:a.hash);
+  navigate(id);
+ });
+ addEventListener('popstate',()=>navigate(current()));
+}
 addEventListener('scroll',()=>{
  top.classList.toggle('float',scrollY>16);
- if(!home.hidden){
-  let selected='uvod';for(const id of ['sluzby','postup','redizajn','otazky','kontakt'])if(document.getElementById(id).getBoundingClientRect().top<innerHeight*.41)selected=id;
+ if(home){
+  let selected='uvod';for(const id of parts.slice(2))if(document.getElementById(id).getBoundingClientRect().top<innerHeight*.41)selected=id;
   activate(selected);
  }
 },{passive:true});
 $('footer button').onclick=()=>{
- if(!home.hidden && current()!=='uvod')history.pushState(null,'','#uvod');
+ if(home && location.hash)history.pushState(null,'',location.pathname);
  window.scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});
 };
 const clock=new Intl.DateTimeFormat('sk-SK',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Bratislava'});
@@ -69,6 +63,7 @@ function time(){ $('footer time').textContent=clock.format(new Date()) }
 time();setInterval(time,15000);
 mobile.addEventListener('change',()=>drawer(false));
 
+if($('.comparison')){
 const box=$('.comparison'), versions=$$('.versions button');
 let position=44, pointer=null;
 function compare(value){
@@ -168,10 +163,17 @@ if(document.documentElement.classList.contains('mv')){
  const rest=position;compare(100);
  box.addEventListener('reveal',()=>setTimeout(()=>{if(position===100&&!touch&&!pointer)slide(rest,1700)},450),{once:true});
 }
+}
 if(!reduce.matches && matchMedia('(pointer:fine)').matches){
  const light=$('.light');
  document.addEventListener('pointermove',e=>{light.style.setProperty('--x',e.clientX+'px');light.style.setProperty('--y',e.clientY+'px')},{passive:true});
 }
-navigate(current(),true);
-document.fonts.ready.then(()=>{if(!home.hidden && current()!=='uvod' && scrollY>0 && Math.abs(document.getElementById(current()).getBoundingClientRect().top-top.offsetHeight)<70)navigate(current(),true)});
+if(home&&current()!=='uvod'){
+ // Príchod na konkrétnu časť úvodu. Prehliadač si pri návrate späť pamätá polohu sám.
+ const entry=performance.getEntriesByType('navigation')[0];
+ if(entry?.type!=='back_forward'){
+  navigate(current(),true);
+  document.fonts.ready.then(()=>{if(scrollY>0 && Math.abs(document.getElementById(current()).getBoundingClientRect().top-top.offsetHeight)<70)navigate(current(),true)});
+ }
+}
 })();

@@ -11,7 +11,7 @@
     ['gametech.sk', 'Hry a technológie', 'Magazín pre čitateľov, ktorí sledujú novinky zo sveta hier a technológií.'],
     ['stlware.com', 'Nástroj pre 3D tlač', 'Projekt zameraný na farebnú úpravu 3D modelov vo formáte STL a ich export do formátu 3MF.']
   ].map(([domain, type, text], i) => ({
-    domain, type, text, cover: 'ukazky/' + (i + 1) + '/index.html', live: i===0 || i===7, url: 'https://' + domain + '/',
+    domain, type, text, cover: '/ukazky/' + (i + 1) + '/index.html', live: i===0 || i===7, url: 'https://' + domain + '/',
     num: String(i + 1).padStart(2, '0')
   }));
   const total = String(projects.length).padStart(2, '0');
@@ -22,6 +22,7 @@
   const list = svg('<path d="M1 5h22M1 12h22M1 19h22"/>');
   const grid = svg('<path d="M1 1h9v9H1zM14 1h9v9h-9zM1 14h9v9H1zM14 14h9v9h-9z"/>', 1.6);
   const outbound = 'target="_blank" rel="noopener noreferrer"';
+  panel.querySelector('.pj-static')?.remove();
   panel.insertAdjacentHTML('beforeend', `
     <div class="pj-shell">
       <div class="pj-head">

@@ -27,7 +27,7 @@
  function reveal(selector,kind='',gap=0,io=seen){
   $$(selector).forEach((el,i)=>{el.classList.add('rv');if(kind)el.classList.add(kind);if(gap)el.style.setProperty('--d',i*gap+'s');io.observe(el)});
  }
- reveal('.iq-entry');reveal('.steps h3,.steps p');reveal('.flow>.stage','zoom');reveal('.versions,.fiction');reveal('.comparison','zoom');
+ reveal('.iq-entry');reveal('.steps h3,.steps p');reveal('.flow>.stage','zoom');reveal('.versions');reveal('.comparison','zoom');
  reveal('.qa details','side',.07);reveal('.pb-end');
  reveal('.iq-intro>p,.iq-intro>.iq-link');reveal('.iq-form>fieldset,.iq-field,.iq-form>.notice,.iq-form>.iq-primary');
  reveal('.pj-row','side',.06);reveal('.pj-active','zoom');reveal('.letter>*');reveal('.legal>*:not(h1)');
@@ -37,6 +37,7 @@
  const clamp=x=>x<0?0:x>1?1:x, seg=(p,a,b)=>{const t=clamp((p-a)/(b-a));return t*t*(3-2*t)};
  const hero=document.querySelector('.hero'),light=document.querySelector('#postup'),icons=$$('.iq-entry');
  const scenes=$$('.pb').map(el=>({el,pin:el.querySelector('.pin'),kind:el.dataset.scene,p:0}));
+ if(!hero)return;
  const way=document.querySelector('.w-way'),mail=document.querySelector('.w-mail'),flaps=$$('.fl'),length=way.getTotalLength();
  function paint(s){
   const p=s.p,a=seg(p,.1,.46),b=seg(p,.42,.74),c=seg(p,.72,.92),st=s.el.style;

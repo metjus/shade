@@ -31,7 +31,6 @@
 .steps p{margin-top:.8em;font-size:clamp(17px,1.35vw,22px);line-height:1.52;color:#4b343d;max-width:27em}
 .steps .get{color:var(--ink);border-top:1px solid #17090f30;padding-top:.8em}
 .get b{color:var(--deep)}
-.foot-note{font-size:14px;color:#6d545d;margin-top:1.5em}
 .sheet{position:absolute;left:0;right:8%;top:9%;border-radius:2.2cqw;background:#fff;box-shadow:0 3cqw 7cqw -3cqw #5a0f2466,0 0 0 1px #17090f1a;overflow:hidden;transition:transform .8s cubic-bezier(.2,.7,.2,1),opacity .6s}
 .bar{display:flex;align-items:center;gap:1cqw;height:5.4cqw;padding:0 2.2cqw;background:#efe6e9}
 .bar i{width:1.4cqw;height:1.4cqw;border-radius:50%;background:#cdbcc3}
